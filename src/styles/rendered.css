@@ -1,0 +1,702 @@
+/* Rendered markdown: reading view, rendered table/HTML blocks, PDF. */
+
+.markdown-rendered {
+  font-family: var(--font-text);
+  font-size: var(--font-size);
+  line-height: var(--line-height);
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+.markdown-rendered > :first-child {
+  margin-top: 0;
+}
+
+.markdown-rendered h1,
+.markdown-rendered h2,
+.markdown-rendered h3,
+.markdown-rendered h4,
+.markdown-rendered h5,
+.markdown-rendered h6 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  margin: 1.3em 0 0.35em;
+}
+.markdown-rendered h1 {
+  font-size: 2em;
+  margin-top: 0.5em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border);
+}
+.markdown-rendered h2 {
+  font-size: 1.6em;
+}
+.markdown-rendered h3 {
+  font-size: 1.37em;
+}
+.markdown-rendered h4 {
+  font-size: 1.2em;
+}
+.markdown-rendered h5 {
+  font-size: 1.08em;
+}
+.markdown-rendered h6 {
+  font-size: 1.08em;
+  color: var(--text-muted);
+}
+
+.markdown-rendered p {
+  margin: 0 0 0.85em;
+}
+.markdown-rendered strong {
+  color: var(--text-strong);
+}
+.markdown-rendered a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.markdown-rendered mark {
+  background: var(--highlight-bg);
+  color: var(--highlight-text);
+  border-radius: 2px;
+  padding: 0.05em 0;
+}
+.markdown-rendered del,
+.markdown-rendered s {
+  text-decoration-color: var(--text-muted);
+}
+
+.markdown-rendered ul,
+.markdown-rendered ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.7em;
+}
+.markdown-rendered li > ul,
+.markdown-rendered li > ol {
+  margin-bottom: 0;
+}
+.markdown-rendered li::marker {
+  color: var(--text-muted);
+}
+.markdown-rendered li.task-list-item {
+  list-style: none;
+}
+.markdown-rendered li.task-list-item input[type="checkbox"] {
+  margin: 0 0.45em 0 -1.5em;
+  cursor: default;
+}
+.markdown-rendered li.task-list-item:has(> input:checked),
+.markdown-rendered li.task-list-item:has(> label > input:checked) {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+
+.markdown-rendered blockquote {
+  margin: 0 0 0.85em;
+  padding: 0.1em 0 0.1em 18px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-muted);
+}
+.markdown-rendered blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-rendered details:not(.callout) {
+  margin: 0 0 0.85em;
+}
+.markdown-rendered details:not(.callout) > summary {
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.markdown-rendered details:not(.callout) > summary::-webkit-details-marker {
+  display: none;
+}
+/* a chevron, as in GNOME's expander rows */
+.markdown-rendered details:not(.callout) > summary::before {
+  content: "";
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.6em 0.12em 0.15em;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+.markdown-rendered details:not(.callout)[open] > summary::before {
+  transform: rotate(45deg);
+}
+.markdown-rendered details:not(.callout)[open] > summary {
+  margin-bottom: 0.6em;
+}
+.markdown-rendered details:not(.callout) > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-rendered kbd {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--bg-secondary);
+}
+
+/* ── Callouts (shared with the editor's revealed callout lines) ───────── */
+
+.callout,
+.cm-callout {
+  --callout-rgb: 8, 109, 221;
+  /* the hue pulled toward the text colour, so titles read in both themes */
+  --callout-color: color-mix(in srgb, rgb(var(--callout-rgb)) 72%, var(--text-strong));
+  --callout-bg: rgba(var(--callout-rgb), 0.1);
+}
+[data-callout="abstract"],
+[data-callout="tip"] {
+  --callout-rgb: 0, 191, 188;
+}
+[data-callout="success"] {
+  --callout-rgb: 8, 185, 78;
+}
+[data-callout="question"],
+[data-callout="warning"] {
+  --callout-rgb: 236, 117, 0;
+}
+[data-callout="failure"],
+[data-callout="danger"],
+[data-callout="bug"] {
+  --callout-rgb: 233, 49, 71;
+}
+[data-callout="example"] {
+  --callout-rgb: 120, 82, 238;
+}
+[data-callout="quote"] {
+  --callout-rgb: 158, 158, 158;
+}
+
+.markdown-rendered .callout {
+  margin: 0 0 0.85em;
+  padding: 12px 16px 12px 20px;
+  border-radius: var(--radius-m);
+  background: var(--callout-bg);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--callout-color);
+}
+.callout-title-inner {
+  min-width: 0;
+}
+.callout-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--callout-color);
+}
+.callout-icon svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+summary.callout-title {
+  cursor: pointer;
+  list-style: none;
+}
+summary.callout-title::-webkit-details-marker {
+  display: none;
+}
+.callout-fold {
+  display: inline-flex;
+  opacity: 0.8;
+  transition: transform 0.15s ease;
+}
+.callout-fold svg {
+  width: 1em;
+  height: 1em;
+}
+details.callout[open] > summary .callout-fold {
+  transform: rotate(90deg);
+}
+.markdown-rendered .callout-content {
+  margin-top: 0.5em;
+}
+.markdown-rendered .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* ── Properties (front matter) ─────────────────────────────────────────── */
+
+.properties {
+  margin: 0 0 1.2em;
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.properties-title {
+  padding: 0 8px 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.property {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 3px 8px;
+}
+.property-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.property-key svg {
+  flex: none;
+  color: var(--icon);
+}
+.property-key span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.property-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.property-empty {
+  color: var(--text-faint);
+}
+.properties-none {
+  padding: 2px 8px;
+}
+.property-check {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1.5px solid var(--checkbox-border);
+  border-radius: 4px;
+}
+.property-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tag-pill,
+.list-pill {
+  display: inline-block;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.tag-pill {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--link);
+}
+.list-pill {
+  background: var(--bg-hover);
+}
+.properties-error {
+  border-color: color-mix(in srgb, var(--error) 50%, transparent);
+}
+.property-error {
+  padding: 2px 8px;
+  color: var(--error);
+}
+/* Reading view: a quiet header rather than a panel */
+.properties-compact {
+  border: none;
+  padding: 0;
+  margin-bottom: 1.6em;
+}
+.properties-compact .property {
+  padding: 2px 0;
+}
+.properties-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.markdown-rendered hr {
+  border: none;
+  border-top: 1px solid var(--border-strong);
+  margin: 1.6em 0;
+}
+
+.markdown-rendered code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-text);
+  padding: 0.12em 0.32em;
+  border-radius: var(--radius-s);
+}
+.markdown-rendered pre {
+  position: relative;
+  margin: 0 0 1em;
+  padding: 12px 16px;
+  background: var(--code-bg);
+  border-radius: var(--radius-m);
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.markdown-rendered pre code {
+  background: none;
+  color: var(--text);
+  padding: 0;
+  font-size: 0.86em;
+  white-space: pre;
+}
+.markdown-rendered pre .code-lang {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* Reading view: the language and a Copy button (see addCodeCopyButtons),
+   matching the editor's code block header. */
+.markdown-rendered .code-wrap {
+  position: relative;
+  margin: 0 0 1em;
+}
+.markdown-rendered .code-wrap > pre {
+  margin: 0;
+}
+.markdown-rendered .code-header {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-faint);
+  user-select: none;
+}
+.markdown-rendered .code-copy {
+  padding: 1px 7px;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.markdown-rendered .code-wrap:hover .code-copy,
+.markdown-rendered .code-copy:focus-visible {
+  opacity: 1;
+}
+.markdown-rendered .code-copy:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.markdown-rendered img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-s);
+}
+
+/* Tables sit in a scroll box (.table-wrap > .table-fit > table, added by
+   wrapTables). A table keeps to the text column unless its content needs
+   more room. Then it extends equally into both margins, and past the window
+   edge it scrolls sideways on its own; the rest of the page stays put.
+   Tables nested in lists or callouts stay within those and scroll there. */
+.markdown-rendered .table-wrap {
+  overflow-x: auto;
+  margin: 0 0 1em;
+}
+/* Top level: as wide as the page (100cqw is the reading view's or the
+   editor's width inside its padding), centred on the text column. */
+.markdown-rendered:not(.cm-rendered-nested) > .table-wrap {
+  width: 100cqw;
+  margin-left: calc((100% - 100cqw) / 2);
+}
+.markdown-rendered:not(.cm-rendered-nested) > .table-wrap > .table-fit {
+  width: min(var(--line-width), 100cqw);
+}
+.markdown-rendered .table-fit {
+  /* the column's width, or the table's narrowest if that's wider */
+  min-width: min-content;
+  margin: 0 auto;
+}
+.markdown-rendered table {
+  border-collapse: collapse;
+  font-size: 0.94em;
+  min-width: 40%;
+}
+.markdown-rendered th,
+.markdown-rendered td {
+  border: 1px solid var(--table-border);
+  padding: 6px 12px;
+  vertical-align: top;
+}
+.markdown-rendered th {
+  background: var(--table-header-bg);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95em;
+  text-align: left;
+  color: var(--text-strong);
+}
+.markdown-rendered td > :last-child,
+.markdown-rendered th > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-rendered .katex-block,
+.markdown-rendered .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.markdown-rendered p.katex-block {
+  text-align: center;
+  margin: 0.8em 0;
+}
+
+.markdown-rendered .mermaid-diagram {
+  display: flex;
+  justify-content: center;
+  margin: 0.6em 0 1em;
+}
+.markdown-rendered .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+.markdown-rendered .mermaid-error {
+  justify-content: flex-start;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.markdown-rendered .footnotes {
+  margin-top: 2em;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+.markdown-rendered .footnotes-sep {
+  margin: 2em 0 1em;
+}
+.markdown-rendered .footnote-ref a,
+.markdown-rendered .footnote-backref {
+  text-decoration: none;
+}
+
+/* highlight.js tokens */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal.hljs-keyword,
+.hljs-doctag {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-template-tag {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--code-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--code-function);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in {
+  color: var(--code-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable.language_ {
+  color: var(--code-property);
+}
+.hljs-name,
+.hljs-tag,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-deletion {
+  color: var(--code-tag);
+}
+.hljs-meta {
+  color: var(--code-meta);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* ── PDF / print ──────────────────────────────────────────────────────── */
+
+/* On paper, wide tables shrink to the page instead of scrolling. */
+.print-doc .table-wrap,
+.print-doc .table-fit {
+  width: auto !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  overflow: visible !important;
+}
+.print-doc table {
+  max-width: 100%;
+}
+.print-doc th,
+.print-doc td {
+  overflow-wrap: break-word;
+}
+/* set by the PDF export on tables too wide even when scaled down */
+.print-doc .print-squeeze th,
+.print-doc .print-squeeze td {
+  overflow-wrap: anywhere;
+}
+
+.print-doc {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-secondary: #f4f4f5;
+  --bg-hover: rgba(0, 0, 0, 0.055);
+  --icon: #5e5e5e;
+  --text: #1d1d1f;
+  --text-strong: #000000;
+  --heading: #000000;
+  --text-muted: #555555;
+  --text-faint: #8a8a8a;
+  --border: #d9d9d9;
+  --border-strong: #c8c8c8;
+  --accent: color-mix(in oklab, var(--accent-base) 88%, black);
+  --link: color-mix(in oklab, var(--accent-base) 76%, black);
+  --code-bg: #f4f4f5;
+  --inline-code-bg: #f0f0f2;
+  --inline-code-text: #a63d24;
+  --highlight-bg: #fff1a8;
+  --table-border: #d0d0d0;
+  --table-header-bg: #f5f5f6;
+  --checkbox-border: #8a8a8a;
+  --error: #c4291c;
+  --code-keyword: #8839ef;
+  --code-string: #3a7d2c;
+  --code-number: #c45508;
+  --code-comment: #8a8a8a;
+  --code-function: #1e66f5;
+  --code-type: #a06a00;
+  --code-property: #0b7a8a;
+  --code-tag: #d20f39;
+  --code-meta: #6a6a6a;
+  --font-size: 11pt;
+  --line-height: 1.55;
+  background: #fff;
+  /* keeps "fi"/"fl" searchable and copyable in the PDF */
+  font-variant-ligatures: no-common-ligatures;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  #app,
+  .menu,
+  .modal-backdrop,
+  #toasts {
+    display: none !important;
+  }
+  #print-root {
+    display: block !important;
+  }
+  .print-doc pre,
+  .print-doc pre code {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .print-doc h1,
+  .print-doc h2,
+  .print-doc h3,
+  .print-doc h4,
+  .print-doc h5,
+  .print-doc h6 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .print-doc pre,
+  .print-doc blockquote,
+  .print-doc .callout,
+  .print-doc table,
+  .print-doc img,
+  .print-doc .mermaid-diagram,
+  .print-doc .katex-block,
+  .print-doc tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* Never taller than a page: --page-ratio (set from the paper size when
+     exporting) times the page width, measured with container units. */
+  .print-doc {
+    container-type: inline-size;
+  }
+  .print-doc img {
+    max-height: calc(var(--page-ratio, 1.4) * 100cqw - 2em);
+  }
+  /* WebKit only keeps blocks (not flex boxes) whole across page breaks. */
+  .print-doc .mermaid-diagram {
+    display: block !important;
+    text-align: center;
+  }
+  .print-doc .mermaid-diagram svg {
+    display: inline-block;
+    max-height: calc(var(--page-ratio, 1.4) * 100cqw - 3em) !important;
+  }
+  .print-doc .callout-fold {
+    display: none;
+  }
+  .print-doc a {
+    color: var(--link);
+  }
+}

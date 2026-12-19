@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Nib arrow — Adwaita</title>
+  <defs>
+    <linearGradient id="side" x1="10" y1="0" x2="118" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.10841, 0, 0, 1.17118, -6.93824, -9.785024)">
+      <stop offset="0" stop-color="#121a45"/>
+      <stop offset="0.06" stop-color="#1c2660"/>
+      <stop offset="0.5" stop-color="#25327a"/>
+      <stop offset="0.94" stop-color="#1c2660"/>
+      <stop offset="1" stop-color="#121a45"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="12" x2="0" y2="104" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.10841, 0, 0, 1.17118, -6.93824, -9.785024)">
+      <stop offset="0" stop-color="#3a4da0"/>
+      <stop offset="1" stop-color="#2b3b84"/>
+    </linearGradient>
+    <linearGradient id="faceEdge" x1="0" y1="12" x2="0" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a9b8ff" stop-opacity="0.35"/>
+      <stop offset="0.25" stop-color="#a9b8ff" stop-opacity="0.06"/>
+      <stop offset="0.7" stop-color="#a9b8ff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#c3ceff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="nibL" x1="0" y1="452" x2="0" y2="846" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f8e45c"/>
+      <stop offset="1" stop-color="#f5c211"/>
+    </linearGradient>
+    <linearGradient id="nibR" x1="0" y1="452" x2="0" y2="846" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f5c211"/>
+      <stop offset="1" stop-color="#e5a50a"/>
+    </linearGradient>
+    <linearGradient id="grip" x1="432" y1="0" x2="592" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#deddda"/>
+      <stop offset="0.15" stop-color="#f6f5f4"/>
+      <stop offset="0.6" stop-color="#ffffff"/>
+      <stop offset="0.85" stop-color="#f6f5f4"/>
+      <stop offset="1" stop-color="#c0bfbc"/>
+    </linearGradient>
+    <clipPath id="faceClip">
+      <rect x="10" y="12" width="108" height="92" rx="14"/>
+    </clipPath>
+    <clipPath id="leftHalf">
+      <rect x="0" y="0" width="512" height="1024"/>
+    </clipPath>
+    <clipPath id="rightHalf">
+      <rect x="512" y="0" width="512" height="1024"/>
+    </clipPath>
+  </defs>
+  <rect x="4.146" y="15.982" width="119.708" height="107.749" rx="14" fill="url(#side)" style="stroke-width: 1.108;"/>
+  <rect x="4.146" y="6.613" width="119.708" height="107.749" rx="14" fill="#1f2a6a" style="stroke-width: 1.108;"/>
+  <rect x="4.146" y="4.27" width="119.708" height="107.749" rx="14" fill="url(#face)" style="stroke-width: 1.108;"/>
+  <g clip-path="url(#faceClip)" style="" transform="matrix(1.10841, 0, 0, 1.17118, -6.93824, -9.785025)">
+    <rect x="10" y="12" width="108" height="92" rx="14" fill="none" stroke="url(#faceEdge)" stroke-width="3.5"/>
+    <g transform="translate(64 58) scale(0.104) translate(-512 -507)">
+      <g fill="#16204d" opacity="0.55" transform="translate(0 22)">
+        <rect x="432" y="168" width="160" height="296" rx="36"/>
+        <path d="M512 846 C486 790 408 668 334 566 C312 536 316 494 350 476 L432 452 L592 452 L674 476 C708 494 712 536 690 566 C616 668 538 790 512 846Z"/>
+      </g>
+      <rect x="432" y="168" width="160" height="296" rx="36" fill="url(#grip)"/>
+      <g fill="#9a9996" opacity="0.45">
+        <rect x="432" y="236" width="160" height="12"/>
+        <rect x="432" y="272" width="160" height="12"/>
+        <rect x="432" y="308" width="160" height="12"/>
+      </g>
+      <g clip-path="url(#leftHalf)">
+        <path d="M512 846 C486 790 408 668 334 566 C312 536 316 494 350 476 L432 452 L592 452 L674 476 C708 494 712 536 690 566 C616 668 538 790 512 846Z" fill="url(#nibL)"/>
+      </g>
+      <g clip-path="url(#rightHalf)">
+        <path d="M512 846 C486 790 408 668 334 566 C312 536 316 494 350 476 L432 452 L592 452 L674 476 C708 494 712 536 690 566 C616 668 538 790 512 846Z" fill="url(#nibR)"/>
+      </g>
+      <rect x="420" y="440" width="184" height="34" rx="17" fill="#1b2560"/>
+      <circle cx="512" cy="604" r="28" fill="#1b2560"/>
+      <path d="M512 630 L512 838" stroke="#1b2560" stroke-width="10" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

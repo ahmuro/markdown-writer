@@ -1,0 +1,655 @@
+/* Live preview styling for CodeMirror decorations. */
+
+.cm-editor .cm-content {
+  font-variant-ligatures: common-ligatures;
+}
+
+/* ── Headings ─────────────────────────────────────────────────────────── */
+
+.cm-editor .cm-line.cm-heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.cm-editor .cm-line.cm-h1 {
+  font-size: 2em;
+  padding-top: 0.45em;
+  padding-bottom: 0.2em;
+  margin-bottom: 0.15em;
+  border-bottom: 1px solid var(--border);
+}
+.cm-editor .cm-line.cm-h2 {
+  font-size: 1.6em;
+  padding-top: 0.9em;
+  padding-bottom: 0.1em;
+}
+.cm-editor .cm-line.cm-h3 {
+  font-size: 1.37em;
+  padding-top: 0.8em;
+  padding-bottom: 0.08em;
+}
+.cm-editor .cm-line.cm-h4 {
+  font-size: 1.2em;
+  padding-top: 0.7em;
+}
+.cm-editor .cm-line.cm-h5 {
+  font-size: 1.08em;
+  padding-top: 0.6em;
+}
+.cm-editor .cm-line.cm-h6 {
+  font-size: 1.08em;
+  padding-top: 0.6em;
+  color: var(--text-muted);
+}
+.cm-editor .cm-line.cm-h1:first-child,
+.cm-editor .cm-line.cm-h2:first-child,
+.cm-editor .cm-line.cm-h3:first-child {
+  padding-top: 0.1em;
+}
+.cm-editor .cm-setext-mark {
+  color: var(--text-faint);
+}
+
+.cm-formatting {
+  color: var(--text-faint);
+}
+.cm-formatting-header {
+  color: var(--text-faint);
+  font-weight: 600;
+}
+
+/* ── Inline ───────────────────────────────────────────────────────────── */
+
+.cm-strong {
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.cm-em {
+  font-style: italic;
+}
+.cm-strike {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-muted);
+}
+.cm-highlight {
+  background: var(--highlight-bg);
+  color: var(--highlight-text);
+  border-radius: 2px;
+  padding: 0.05em 0;
+}
+.cm-inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-text);
+  padding: 0.12em 0.32em;
+  border-radius: var(--radius-s);
+}
+.cm-inline-code .cm-formatting {
+  color: var(--text-faint);
+}
+.cm-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.cm-content .cm-link * {
+  color: inherit;
+}
+.cm-footnote-ref {
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+  color: var(--link);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+.cm-footnote-def {
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: 0.85em;
+}
+.cm-link[data-href]:hover {
+  text-decoration-color: var(--link);
+}
+.cm-url {
+  color: var(--text-faint);
+}
+.cm-html-inline {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+/* Inline HTML elements, formatted as in the reading view (tags hidden). */
+.cm-html-kbd {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--bg-secondary);
+}
+.cm-html-sub,
+.cm-html-sup {
+  font-size: 0.75em;
+}
+.cm-html-sub {
+  vertical-align: sub;
+}
+.cm-html-sup {
+  vertical-align: super;
+}
+.cm-html-u {
+  text-decoration: underline;
+}
+.cm-html-small {
+  font-size: 0.85em;
+}
+.cm-html-abbr {
+  text-decoration: underline dotted;
+}
+.cm-comment,
+.cm-editor .cm-line.cm-comment-block {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.cm-editor .cm-line.cm-link-reference {
+  color: var(--text-faint);
+  font-size: 0.92em;
+}
+
+/* ── Math ─────────────────────────────────────────────────────────────── */
+
+.cm-math-inline {
+  padding: 0 1px;
+  cursor: text;
+}
+.cm-math-inline .katex {
+  font-size: 1.05em;
+}
+.cm-math-source {
+  color: var(--math-source);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+.cm-math-block {
+  padding: 0.55em 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: text;
+}
+.cm-math-block .katex-display {
+  margin: 0;
+}
+.cm-editor .cm-line.cm-math-block-source {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--math-source);
+}
+.cm-block-preview {
+  margin: 2px 0 6px;
+  border-radius: var(--radius-m);
+  background: var(--bg-secondary);
+  cursor: default;
+}
+.math-error {
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  text-decoration: underline wavy color-mix(in srgb, var(--error) 50%, transparent);
+}
+
+/* ── Mermaid ──────────────────────────────────────────────────────────── */
+
+.cm-mermaid {
+  padding: 10px 0;
+  cursor: text;
+}
+.cm-mermaid-svg {
+  display: flex;
+  justify-content: center;
+}
+.cm-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+.cm-mermaid-loading {
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  padding: 16px;
+}
+.cm-mermaid-error {
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+/* ── Code blocks ──────────────────────────────────────────────────────── */
+
+.cm-editor .cm-line.cm-codeblock {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.55;
+  background: var(--code-bg);
+  padding: 0 16px;
+}
+.cm-editor .cm-line.cm-codeblock-begin {
+  border-top-left-radius: var(--radius-m);
+  border-top-right-radius: var(--radius-m);
+  padding-top: 6px;
+}
+.cm-editor .cm-line.cm-codeblock-end {
+  border-bottom-left-radius: var(--radius-m);
+  border-bottom-right-radius: var(--radius-m);
+  padding-bottom: 6px;
+}
+.cm-editor .cm-line.cm-codeblock-begin {
+  position: relative;
+}
+.cm-code-header {
+  position: absolute;
+  top: 5px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-faint);
+  user-select: none;
+}
+.cm-code-copy {
+  padding: 1px 7px;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.cm-line:hover .cm-code-copy {
+  opacity: 1;
+}
+.cm-code-copy:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* ── Quotes ───────────────────────────────────────────────────────────── */
+
+/* One bar per level of nesting, 21px apart, as in the reading view. */
+.cm-editor .cm-line.cm-blockquote {
+  --quote-depth: 1;
+  padding-left: calc(var(--quote-depth) * 21px);
+  background: repeating-linear-gradient(to right, var(--accent) 0 3px, transparent 3px 21px) no-repeat;
+  background-size: calc((var(--quote-depth) - 1) * 21px + 3px) 100%;
+  color: var(--text-muted);
+}
+
+/* ── Front matter ─────────────────────────────────────────────────────── */
+
+.cm-properties {
+  padding: 2px 0 10px;
+  cursor: text;
+}
+.cm-editor .cm-line.cm-frontmatter {
+  background: var(--code-bg);
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text);
+}
+.cm-editor .cm-line.cm-frontmatter-first {
+  padding-top: 6px;
+  border-top-left-radius: var(--radius-m);
+  border-top-right-radius: var(--radius-m);
+}
+.cm-editor .cm-line.cm-frontmatter-last {
+  padding-bottom: 6px;
+  border-bottom-left-radius: var(--radius-m);
+  border-bottom-right-radius: var(--radius-m);
+}
+.cm-fm-key {
+  color: var(--code-property);
+}
+
+/* ── Source view: the text exactly as written ─────────────────────────── */
+
+.cm-source-view .cm-scroller,
+.cm-source-view .cm-content * {
+  font-family: var(--font-mono) !important;
+  font-size: 0.88em;
+}
+.cm-source-view .cm-content * {
+  font-size: inherit !important;
+}
+.cm-source-view .cm-content {
+  max-width: none;
+  padding-left: 8px;
+}
+.cm-source-view .cm-gutters {
+  background: transparent;
+  border: none;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+}
+.cm-source-view .cm-lineNumbers .cm-gutterElement {
+  padding: 0 10px 0 4px;
+  min-width: 3ch;
+}
+.cm-source-view .cm-highlightSpace {
+  background-image: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--text-faint) 70%, transparent) 14%, transparent 18%);
+}
+.cm-source-view .cm-highlightTab {
+  background-image: none;
+  position: relative;
+}
+.cm-source-view .cm-highlightTab::before {
+  content: "→";
+  position: absolute;
+  left: 2px;
+  color: var(--text-faint);
+}
+.cm-source-view .cm-trailingSpace {
+  background-color: color-mix(in srgb, var(--error) 28%, transparent);
+}
+
+/* ── Spelling & grammar ───────────────────────────────────────────────── */
+
+.cm-misspelled {
+  text-decoration: underline wavy var(--error);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.cm-grammar-issue {
+  text-decoration: underline wavy #e5a50a;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.cm-style-issue {
+  text-decoration: underline dotted var(--accent);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
+/* ── Callouts ─────────────────────────────────────────────────────────── */
+/* Rendered callouts are block widgets (see rendered.css). These style the
+   source lines while the cursor is inside one. */
+
+.cm-rendered-block.cm-rendered-callout {
+  padding: 0;
+  line-height: var(--line-height);
+}
+.cm-rendered-block.cm-rendered-callout > .callout {
+  margin: 0;
+}
+.cm-editor .cm-line.cm-callout {
+  --quote-color: var(--text);
+  background: var(--callout-bg);
+  padding-left: 20px;
+  padding-right: 16px;
+}
+.cm-editor .cm-line.cm-callout-first {
+  padding-top: 12px;
+  padding-bottom: 6px;
+  border-top-left-radius: var(--radius-m);
+  border-top-right-radius: var(--radius-m);
+}
+.cm-editor .cm-line.cm-callout-last {
+  padding-bottom: 12px;
+  border-bottom-left-radius: var(--radius-m);
+  border-bottom-right-radius: var(--radius-m);
+}
+.cm-editor .cm-line.cm-callout.cm-list-line {
+  padding-left: calc(20px + var(--hang));
+}
+.cm-callout-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  vertical-align: -0.12em;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--callout-color);
+}
+.cm-callout-title {
+  --quote-color: var(--callout-color);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  color: var(--callout-color);
+}
+
+/* ── Lists ────────────────────────────────────────────────────────────── */
+
+.cm-editor .cm-line.cm-list-line {
+  padding-left: var(--hang);
+  text-indent: calc(-1 * var(--hang));
+}
+.cm-editor .cm-line.cm-blockquote.cm-list-line {
+  padding-left: calc(var(--quote-depth) * 21px + var(--hang));
+}
+.cm-list-line > *,
+.cm-bullet,
+.cm-task,
+.cm-list-indent {
+  text-indent: 0;
+}
+.cm-bullet {
+  display: inline-block;
+  width: 1.4em;
+  text-align: left;
+  vertical-align: baseline;
+}
+.cm-bullet::before {
+  content: "";
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  margin-left: 0.3em;
+  border-radius: 50%;
+  background: var(--text-muted);
+  vertical-align: 0.2em;
+}
+.cm-list-number {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cm-list-indent {
+  display: inline-flex;
+  vertical-align: top;
+  height: calc(var(--line-height) * 1em);
+}
+.cm-indent-guide {
+  display: inline-block;
+  width: 1.6em;
+  height: 100%;
+  border-left: 1px solid var(--indent-guide);
+  margin-left: 0;
+  transform: translateX(0.42em);
+}
+.cm-task {
+  display: inline-block;
+  width: 1.5em;
+  vertical-align: baseline;
+}
+.cm-task input,
+.markdown-rendered input[type="checkbox"] {
+  appearance: none;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0 0 0.05em;
+  border: 1.5px solid var(--checkbox-border);
+  border-radius: 4px;
+  vertical-align: -0.12em;
+  cursor: pointer;
+  position: relative;
+  background: transparent;
+}
+.cm-task input:hover {
+  border-color: var(--accent);
+}
+.cm-task input:checked,
+.markdown-rendered input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cm-task input:checked::after,
+.markdown-rendered input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 0.27em;
+  top: 0.08em;
+  width: 0.22em;
+  height: 0.48em;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.cm-task-done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+
+/* ── Horizontal rule ──────────────────────────────────────────────────── */
+
+.cm-hr {
+  display: inline-block;
+  width: 100%;
+  height: 1px;
+  vertical-align: middle;
+  background: var(--border-strong);
+}
+
+/* ── Images ───────────────────────────────────────────────────────────── */
+
+.cm-image {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+  padding: 4px 0;
+}
+.cm-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-s);
+}
+.cm-image-broken {
+  display: inline-block;
+  padding: 6px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+}
+.cm-image-source {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* ── Rendered tables & HTML blocks ────────────────────────────────────── */
+
+.cm-rendered-block {
+  padding: 6px 0;
+  cursor: text;
+  overflow-x: auto;
+  font-family: var(--font-text);
+  line-height: 1.5;
+  white-space: normal;
+  /* CodeMirror lets its text break anywhere, which would squeeze rendered
+     tables to a letter per column. */
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* Wide tables reach into the margins (see rendered.css), so the block
+   mustn't clip them; the table scrolls inside its own box. */
+.cm-rendered-block.cm-rendered-table,
+.cm-rendered-block.cm-rendered-html {
+  overflow: visible;
+}
+/* Measures wide tables against the editor's width. */
+.cm-editor .cm-scroller {
+  container-type: inline-size;
+}
+.cm-rendered-block > :first-child {
+  margin-top: 0;
+}
+.cm-rendered-block > :last-child {
+  margin-bottom: 0;
+}
+.cm-editor .cm-line.cm-table-source,
+.cm-editor .cm-line.cm-html-source {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+/* ── Search panel ─────────────────────────────────────────────────────── */
+
+.cm-panel.cm-search {
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.cm-panel.cm-search br {
+  display: none;
+}
+.cm-panel.cm-search input[type="text"],
+.cm-panel.cm-search .cm-textfield {
+  padding: 4px 8px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  min-width: 180px;
+}
+.cm-panel.cm-search .cm-textfield:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.cm-panel.cm-search .cm-button {
+  padding: 4px 10px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-hover);
+  background-image: none;
+  color: var(--text);
+  font: inherit;
+}
+.cm-panel.cm-search .cm-button:hover {
+  background: var(--bg-active);
+}
+.cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.cm-panel.cm-search button[name="close"] {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 18px;
+  position: static;
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Markdown Writer</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar" data-tauri-drag-region>
+        <div class="window-controls" id="wc-start" hidden></div>
+        <button class="icon-btn" id="btn-menu" title="Menu"></button>
+        <div id="tabs" data-tauri-drag-region></div>
+        <button class="icon-btn" id="btn-new-tab" title="New document (Ctrl+N)"></button>
+        <div class="titlebar-spacer" data-tauri-drag-region></div>
+        <button class="icon-btn" id="btn-tab-list" title="Open documents"></button>
+        <button class="icon-btn" id="btn-outline" title="Outline (Ctrl+Shift+O)"></button>
+        <div class="window-controls" id="wc-end" hidden></div>
+      </header>
+      <div id="workspace">
+        <main id="main">
+          <div id="viewbar" data-tauri-drag-region>
+            <div class="viewbar-side"></div>
+            <div id="view-title" data-tauri-drag-region></div>
+            <div class="viewbar-side viewbar-actions">
+              <button class="icon-btn" id="btn-mode" title="Reading view (Ctrl+E)"></button>
+              <button class="icon-btn" id="btn-more" title="More options"></button>
+            </div>
+          </div>
+          <div id="editors"></div>
+          <footer id="statusbar">
+            <button class="status-item status-btn" id="status-mode" title="Toggle source mode (Ctrl+/)"></button>
+            <span class="status-item" id="status-words"></span>
+            <span class="status-item" id="status-chars"></span>
+            <button class="status-item status-btn" id="status-settings" title="Appearance and preferences">Aa</button>
+          </footer>
+        </main>
+        <aside id="outline" hidden>
+          <div class="outline-header">Outline</div>
+          <nav class="outline-list"></nav>
+        </aside>
+      </div>
+      <div id="drop-overlay"><div>Drop to open documents or insert images</div></div>
+    </div>
+    <div id="print-root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
