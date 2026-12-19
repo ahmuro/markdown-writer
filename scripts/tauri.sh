@@ -19,10 +19,14 @@ for arg in "$@"; do
 done
 
 if [ -n "$release" ]; then
-  # Flags are separated by \037, so folders with spaces work. The last match
-  # wins, so the more specific folders come after the home folder.
+  # Flags are separated by \037, so folders with spaces work. These replace
+  # RUSTFLAGS (makepkg sets it, for one), so its flags are carried over. The
+  # last match wins, so the more specific folders come after the home folder.
   sep=$(printf '\037')
-  flags=${CARGO_ENCODED_RUSTFLAGS:-$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$sep")}
+  flags=${CARGO_ENCODED_RUSTFLAGS:-}
+  if [ -z "$flags" ]; then
+    for flag in ${RUSTFLAGS:-}; do flags="${flags:+$flags$sep}$flag"; done
+  fi
   for map in "$HOME=/home" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$PWD=/markdown-writer"; do
     flags="${flags:+$flags$sep}--remap-path-prefix=$map"
   done

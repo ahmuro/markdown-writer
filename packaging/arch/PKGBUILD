@@ -1,0 +1,49 @@
+# Markdown Writer for Arch, CachyOS and the like, built from the latest commit
+# of the public repository:
+#
+#   makepkg -si     builds and installs it; run it again to update
+
+pkgname=markdown-writer-git
+pkgver=0.1.0.r1.ge9139b0
+pkgrel=1
+pkgdesc='Focused markdown editor with Obsidian-style live preview'
+arch=('x86_64')
+url='https://github.com/ahmuro/markdown-writer'
+license=('GPL-3.0-only')
+depends=('dbus' 'gtk3' 'hicolor-icon-theme' 'webkit2gtk-4.1' 'xdg-desktop-portal' 'xdg-utils')
+makedepends=('cargo' 'git' 'nodejs' 'npm')
+optdepends=('hunspell-en_us: English spell checking'
+            'hunspell-es_any: Spanish spell checking'
+            'languagetool: grammar checking on this computer')
+provides=('markdown-writer')
+conflicts=('markdown-writer')
+# C code built with makepkg's LTO flags doesn't link into a Rust program. The
+# binary comes out stripped, so there's nothing for a debug package.
+options=('!lto' '!debug')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  local version
+  version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' src-tauri/tauri.conf.json)
+  printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+  npm ci --no-audit --no-fund
+  cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+}
+
+build() {
+  cd "$pkgname"
+  # An update builds in the same folder; drop the last version's files.
+  rm -rf src-tauri/target/release/bundle
+  npm run tauri build -- --bundles deb -- --locked
+}
+
+package() {
+  # Tauri lays out a deb as a plain folder tree: the same files as the rpm.
+  cp -r --no-preserve=ownership "$pkgname/src-tauri/target/release/bundle/deb"/*/data/usr "$pkgdir/"
+}

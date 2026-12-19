@@ -5,6 +5,9 @@ live preview. No vault, no file manager: open, create and save `.md` files.
 
 Built with **Tauri 2** (Rust) and **CodeMirror 6**, the same editor engine Obsidian uses.
 
+There are no ready-made packages; one command builds and packages your own
+copy from this repository. See [Installing](#installing).
+
 ## Features
 
 - **Three views.** Live preview hides markdown syntax and renders it in
@@ -144,7 +147,7 @@ Grammar checking is off until you turn it on in the same place. It can use:
 
 ## Desktop integration
 
-The rpm installs a desktop entry, so the app shows in the app grid and dock
+The rpm and the Arch package install a desktop entry, so the app shows in the app grid and dock
 with its icon and is offered for `.md` files. For the AppImage, use
 *Preferences → System → Add to applications*. That writes
 `~/.local/share/applications/markdown-writer.desktop` (pointing at the
@@ -156,18 +159,62 @@ instead of adding a second one.
 File dialogs go through the desktop portal, so on GNOME they're the
 standard GNOME file chooser.
 
+## Installing
+
+This downloads the latest version from GitHub, builds it and packages it for
+your system ([the script](scripts/build-from-github.sh), if you'd like to
+read it first). It takes a few minutes. If a tool is missing, it stops and
+says how to install it.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ahmuro/markdown-writer/master/scripts/build-from-github.sh | sh
+```
+
+| System | What you get |
+| ------ | ------------ |
+| Arch, CachyOS | a pacman package, installed for you (it asks for your password) |
+| Fedora and other rpm distributions | an `.rpm` in the current folder, and the command to install it |
+| Other Linux distributions | an `.AppImage` in the current folder |
+| macOS | a `.dmg` in the current folder (see [macOS](#macos)) |
+
+To choose the package yourself, add `-s` and its name (`arch`, `rpm`,
+`appimage` or `dmg`), and a folder for it if you like:
+`… | sh -s appimage ~/Downloads`.
+
+**To update,** run the same command again. Each build is numbered by commit,
+so pacman and dnf treat a newer one as an update.
+
+**On Arch and CachyOS** you can also use the
+[PKGBUILD](packaging/arch/PKGBUILD) directly. It too builds what's on GitHub,
+not your local copy:
+
+```sh
+git clone https://github.com/ahmuro/markdown-writer.git
+cd markdown-writer/packaging/arch
+makepkg -si                          # again to update
+sudo pacman -R markdown-writer-git   # to remove it
+```
+
+To give the app to someone else, send them here, or the rpm or AppImage,
+rather than your pacman package: makepkg records your folder names in it.
+
 ## Building
 
-You need Rust (stable), Node.js 20 or newer, and the WebKitGTK 4.1 development
-packages.
+To work on the code, you need Rust (stable), Node.js 20 or newer, and the
+WebKitGTK 4.1 development packages.
 
 ```sh
 # Arch / CachyOS
-sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl librsvg
+sudo pacman -S --needed base-devel git nodejs npm rust webkit2gtk-4.1 librsvg
+# Fedora
+sudo dnf install git nodejs nodejs-npm cargo gcc file webkit2gtk4.1-devel librsvg2-devel
 
+git clone https://github.com/ahmuro/markdown-writer.git
+cd markdown-writer
 npm install
 npm run tauri dev        # run with hot reload
-npm run tauri build      # release bundles: .rpm and .AppImage
+npm run tauri build      # release bundles of your local copy: .rpm and .AppImage
+npm run build:github     # the same as Installing: a package of what's on GitHub
 npm run check            # automated checks (see below)
 npm run icons            # regenerate the icons from assets-src/ (see App icon)
 ```
@@ -262,7 +309,9 @@ src-tauri/
     devtools.rs  debug-only hooks for the automated checks
   tauri.conf.json, tauri.macos.conf.json   app, window and bundle settings
 assets-src/    icon sources (icon.svg, icon-macos.svg)
-scripts/       tauri.sh (the Tauri CLI, as npm run tauri), icons.sh, check.sh
+packaging/     arch/PKGBUILD
+scripts/       tauri.sh (the Tauri CLI, as npm run tauri),
+               build-from-github.sh, icons.sh, check.sh
 tests/         the automated checks and a mock LanguageTool server
 samples/       showcase.md, a document that uses every feature
 ```
@@ -270,8 +319,9 @@ samples/       showcase.md, a document that uses every feature
 ## macOS
 
 The same code builds a macOS app; `src-tauri/tauri.macos.conf.json` holds
-the Mac-specific settings and is picked up automatically there. Build on a
-Mac (Tauri can't build macOS apps from Linux):
+the Mac-specific settings and is picked up automatically there. The command
+in [Installing](#installing) makes a `.dmg` of what's on GitHub. To build a
+local copy instead (on a Mac; Tauri can't build macOS apps from Linux):
 
 ```sh
 xcode-select --install                 # Apple's compilers and SDK

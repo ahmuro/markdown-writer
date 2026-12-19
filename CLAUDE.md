@@ -38,6 +38,7 @@ npm run tauri build -- --debug --no-bundle   # debug binary only, for the checks
 npm run check                                # build debug + run every check
 npm run check -- features                    # one suite
 npm run tauri build                          # release .rpm and .AppImage
+npm run build:github -- rpm                  # package what's on GitHub (or appimage, dmg, arch)
 npx tsc --noEmit -p .                        # type-check the frontend
 (cd src-tauri && cargo check && cargo test)  # Rust (cargo comes from rustup)
 ```
@@ -47,6 +48,15 @@ npx tsc --noEmit -p .                        # type-check the frontend
 folder. After changing the build, check it:
 `strings src-tauri/target/release/markdown-writer | grep "$HOME"` should
 print nothing.
+
+`scripts/build-from-github.sh` and `packaging/arch/PKGBUILD` build the public
+repository, not the working copy: the maintainer pushes, then builds with
+them. A new build or runtime dependency goes in the PKGBUILD, in the script's
+`check_tools` and in the README. To test changes to either before they're
+pushed, commit them to a scratch clone and point git at it with
+`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.file:///path/to/clone.insteadOf
+GIT_CONFIG_VALUE_0=https://github.com/ahmuro/markdown-writer.git`, with a
+stand-in `sudo` on the PATH so nothing gets installed.
 
 Before reporting a change as done, run `npx tsc --noEmit -p .`, plus
 `cargo check` if Rust changed, and `npm run check`. Give the actual pass/fail

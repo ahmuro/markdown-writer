@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "sh scripts/tauri.sh",
+    "build:github": "sh scripts/build-from-github.sh",
     "icons": "sh scripts/icons.sh",
     "check": "bash scripts/check.sh"
   },
