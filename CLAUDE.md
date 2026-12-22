@@ -77,14 +77,17 @@ so the user's settings and drafts stay untouched. Then open the PNGs.
 
 - **Test API.** `window.__mdw` (end of `src/main.ts`) exposes docs,
   `active()`, `openPaths`, `settings`, `updateSettings`,
-  `openPreferences`, `commands`, `exportPdfTo` and more.
+  `openPreferences`, `commands`, `exportPdfTo` and more. Replace
+  `saveAsDialog.show` to answer the Save As dialog, which is GNOME's own
+  file chooser and can't be filled in from the app.
 - **Debug-only commands.**
   - `dev_snapshot {path}`: PNG of the window.
   - `dev_click {x, y, button}`: a real GTK click.
   - `dev_log`: a line on stdout.
   - `dev_exit`: quit the test run.
-  - clipboard: `dev_set_clipboard_text`, `dev_get_clipboard_text` and
-    `dev_set_clipboard_image`.
+  - clipboard: `dev_set_clipboard_text`, `dev_get_clipboard_text`,
+    `dev_set_clipboard_image` and `dev_set_clipboard_files` (as a file
+    manager's Copy, which WebKit hides from the page).
   - `dev_remove_file`: delete a file.
 - **Writing checks.** Use `expect(name, actual, expected)` and end with
   `ALL PASSED`/`N FAILED` (or `DONE`), like `tests/safety-check.js`.

@@ -241,6 +241,35 @@
       log("SKIP paste: " + e);
     }
 
+    // Files and folders copied in a file manager: WebKit hides their paths
+    // from the page, so the app reads them itself.
+    try {
+      const menuPaste = async (label) => {
+        const r = view.contentDOM.getBoundingClientRect();
+        view.contentDOM.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 }));
+        await sleep(100);
+        Array.from(document.querySelectorAll(".menu-item")).find((el) => el.querySelector(".menu-label")?.textContent === label)?.click();
+        await sleep(800);
+      };
+      // (the clipboard only takes files that exist; check.sh makes the folder)
+      const copied = [dir + "/My Notes", path];
+      await invoke("dev_set_clipboard_files", { paths: copied });
+      await sleep(150);
+      set("", 0);
+      await menuPaste("Paste");
+      expect("pasting a copied folder and file inserts their paths", text(), copied.join("\n"));
+      set("", 0);
+      await menuPaste("Paste as plain text");
+      expect("copied files paste as paths as plain text", text(), copied.join("\n"));
+      await invoke("dev_set_clipboard_files", { paths: [sample.replace("showcase.md", "assets/sunset.png")] });
+      await sleep(150);
+      set("", 0);
+      await menuPaste("Paste");
+      expect("pasting a copied image file imports it", text().trim(), "![sunset](assets/sunset.png)");
+    } catch (e) {
+      log("SKIP file paste: " + e);
+    }
+
     // Unclosed $$ stops at a blank line
     set("$$\nx^2\n\nAfter", 0);
     await sleep(50);
@@ -257,6 +286,39 @@
     expect("close prompts for unsaved changes", modal?.textContent, "Save changes to “note.md”?");
     Array.from(document.querySelectorAll(".modal .btn")).find((b) => b.textContent === "Cancel")?.click();
     expect("cancel keeps the document", await closing, false);
+
+    // An image added to a new document: it's saved first, then again with
+    // the image's link, so no unsaved changes are left.
+    try {
+      const realDialog = mdw.saveAsDialog.show;
+      let savePath = "";
+      mdw.saveAsDialog.show = async () => savePath;
+      const sunset = sample.replace("showcase.md", "assets/sunset.png");
+      const pasteIntoNew = async (name) => {
+        savePath = dir + "/" + name;
+        const d = mdw.createDoc("Notes\n");
+        d.view.dispatch({ selection: { anchor: d.view.state.doc.length } });
+        d.view.contentDOM.dispatchEvent(new ClipboardEvent("paste", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true }));
+        for (let i = 0; i < 40 && !document.querySelector(".modal"); i++) await sleep(50);
+        Array.from(document.querySelectorAll(".modal .btn")).find((b) => b.textContent === "Save…")?.click();
+        for (let i = 0; i < 60 && (!/!\[/.test(d.view.state.doc.toString()) || d.dirty); i++) await sleep(50);
+        return d;
+      };
+      try {
+        await invoke("dev_set_clipboard_image", { path: sunset });
+        const shot = await pasteIntoNew("shot.md");
+        expect("screenshot into a new document: link saved", await invoke("read_text_file", { path: savePath }), (t) => /^Notes\n!\[image\]\(assets\/pasted-image-[\d-]+\.png\)\n?$/.test(t));
+        expect("screenshot into a new document: nothing left unsaved", shot.dirty, false);
+        await invoke("dev_set_clipboard_files", { paths: [sunset] });
+        const pic = await pasteIntoNew("pic.md");
+        expect("copied image file into a new document: link saved", await invoke("read_text_file", { path: savePath }), (t) => /^Notes\n!\[sunset\]\(assets\/sunset\.png\)\n?$/.test(t));
+        expect("copied image file into a new document: nothing left unsaved", pic.dirty, false);
+      } finally {
+        mdw.saveAsDialog.show = realDialog;
+      }
+    } catch (e) {
+      log("SKIP image into a new document: " + e);
+    }
 
     log(`DONE: ${pass} passed, ${fail} failed`);
   } catch (e) {

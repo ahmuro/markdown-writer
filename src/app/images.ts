@@ -2,11 +2,10 @@
 // document and linked with a relative path.
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import type { EditorView } from "@codemirror/view";
 import { insertAtLine } from "../editor/commands";
 import { confirm, showError } from "./modal";
 import { basename, dirname, fileUrlToPath, IMAGE_EXT, stripExt } from "./path";
-import { saveDocAs, type Doc } from "./workspace";
+import { saveDoc, saveDocAs, type Doc } from "./workspace";
 
 const MIME_EXT: Record<string, string> = {
   "image/png": "png",
@@ -19,15 +18,16 @@ const MIME_EXT: Record<string, string> = {
   "image/x-icon": "ico",
 };
 
-/** Images need a folder to live in, so unsaved documents are saved first. */
-async function ensureSaved(doc: Doc): Promise<boolean> {
+/** Images need a folder to live in, so an unsaved document is saved first.
+ * False if it wasn't saved, "new" if it was saved just now. */
+async function ensureSaved(doc: Doc): Promise<boolean | "new"> {
   if (doc.path) return true;
   const ok = await confirm(
     "Save the document first",
     "Images are copied into an assets folder next to the document, so it needs to be saved before adding images.",
     "Save…",
   );
-  return ok && (await saveDocAs(doc));
+  return ok && (await saveDocAs(doc)) && "new";
 }
 
 function linkFor(rel: string, alt: string): string {
@@ -36,13 +36,19 @@ function linkFor(rel: string, alt: string): string {
   return `![${safeAlt}](${url})`;
 }
 
-function insertLinks(view: EditorView, links: string[], pos?: number) {
-  if (links.length) insertAtLine(view, links.join("\n"), pos);
+/** A document saved just for its images is saved again with their links,
+ * so the file matches what's on screen. */
+async function insertLinks(doc: Doc, links: string[], saved: boolean | "new", pos?: number) {
+  if (!links.length) return;
+  insertAtLine(doc.view, links.join("\n"), pos);
+  if (saved === "new") await saveDoc(doc);
 }
 
 export async function insertImageFiles(doc: Doc, paths: string[], pos?: number) {
   const images = paths.filter((p) => IMAGE_EXT.test(p));
-  if (!images.length || !(await ensureSaved(doc))) return;
+  if (!images.length) return;
+  const saved = await ensureSaved(doc);
+  if (!saved) return;
   const links: string[] = [];
   for (const src of images) {
     try {
@@ -52,11 +58,13 @@ export async function insertImageFiles(doc: Doc, paths: string[], pos?: number) 
       showError(err);
     }
   }
-  insertLinks(doc.view, links, pos);
+  await insertLinks(doc, links, saved, pos);
 }
 
 export async function insertImageBlobs(doc: Doc, files: File[], pos?: number) {
-  if (!files.length || !(await ensureSaved(doc))) return;
+  if (!files.length) return;
+  const saved = await ensureSaved(doc);
+  if (!saved) return;
   const links: string[] = [];
   for (const file of files) {
     const ext = MIME_EXT[file.type] ?? (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? "png");
@@ -75,24 +83,24 @@ export async function insertImageBlobs(doc: Doc, files: File[], pos?: number) {
       showError(err);
     }
   }
-  insertLinks(doc.view, links, pos);
+  await insertLinks(doc, links, saved, pos);
 }
 
 /** Read an image straight from the system clipboard (fallback path). */
 export async function pasteClipboardImage(doc: Doc): Promise<boolean> {
   try {
     let rel: string | null;
+    let saved: boolean | "new" = true;
     try {
       rel = await invoke<string | null>("clipboard_image", { docPath: doc.path ?? "" });
     } catch (err) {
-      if (err !== "NEEDS_SAVE" || !(await ensureSaved(doc))) {
-        if (err !== "NEEDS_SAVE") throw err;
-        return false;
-      }
+      if (err !== "NEEDS_SAVE") throw err;
+      saved = await ensureSaved(doc);
+      if (!saved) return false;
       rel = await invoke<string | null>("clipboard_image", { docPath: doc.path });
     }
     if (!rel) return false;
-    insertLinks(doc.view, [linkFor(rel, "image")]);
+    await insertLinks(doc, [linkFor(rel, "image")], saved);
     return true;
   } catch (err) {
     showError(err);
@@ -114,11 +122,18 @@ export async function pickAndInsertImage(doc: Doc) {
 export function handlePaste(doc: Doc, e: ClipboardEvent): boolean {
   const dt = e.clipboardData;
   if (!dt) return false;
-  if (plainPasteRequested) {
-    plainPasteRequested = false;
-    return false;
-  }
+  const plain = plainPasteRequested;
+  plainPasteRequested = false;
   const text = dt.getData("text/plain");
+  // Nothing the webview can read: files and folders copied in a file manager
+  // (WebKit keeps their paths from the page) or a screenshot tool's bitmap.
+  const unreadable = !text && !dt.types.includes("text/html");
+  if (plain) {
+    if (!unreadable) return false;
+    e.preventDefault();
+    void pasteFromSystem(doc, true);
+    return true;
+  }
   const files = Array.from(dt.files).filter((f) => f.type.startsWith("image/"));
   if (files.length && !text.trim()) {
     e.preventDefault();
@@ -126,7 +141,7 @@ export function handlePaste(doc: Doc, e: ClipboardEvent): boolean {
     return true;
   }
 
-  // Image files copied in a file manager arrive as URIs or paths.
+  // Paths of image files, as text or as URIs where WebKit shows them.
   const uriList = dt.getData("text/uri-list") || text;
   const lines = uriList.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
   if (lines.length && lines.every((l) => /^(file:\/\/|\/)/.test(l))) {
@@ -138,13 +153,30 @@ export function handlePaste(doc: Doc, e: ClipboardEvent): boolean {
     }
   }
 
-  // Nothing the webview can read (e.g. a screenshot tool's bitmap).
-  if (!text && !dt.types.includes("text/html")) {
+  if (unreadable) {
     e.preventDefault();
-    void pasteClipboardImage(doc);
+    void pasteFromSystem(doc, false);
     return true;
   }
   return false;
+}
+
+/** Files and folders on the system clipboard, as paths. */
+export function clipboardFiles(): Promise<string[]> {
+  return invoke<string[]>("clipboard_files").catch((): string[] => []);
+}
+
+/** Paste what only the app can read from the clipboard: copied image files
+ * are imported, other files and folders paste as their paths, and a bitmap
+ * is saved as a PNG. As plain text, files always paste as paths. */
+async function pasteFromSystem(doc: Doc, plain: boolean) {
+  const paths = await clipboardFiles();
+  if (!plain && paths.length && paths.every((p) => IMAGE_EXT.test(p))) return insertImageFiles(doc, paths);
+  if (paths.length) {
+    doc.view.dispatch(doc.view.state.replaceSelection(paths.join("\n")), { userEvent: "input.paste", scrollIntoView: true });
+    return;
+  }
+  if (!plain) await pasteClipboardImage(doc);
 }
 
 let plainPasteRequested = false;

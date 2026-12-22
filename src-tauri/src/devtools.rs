@@ -181,6 +181,19 @@ pub fn dev_set_clipboard_text(text: String) -> Result<(), String> {
     clip.lock().unwrap().set_text(text).map_err(|e| e.to_string())
 }
 
+/// Put files on the clipboard as a file manager's Copy does (a URI list),
+/// which WebKit hides from the page.
+#[tauri::command]
+pub fn dev_set_clipboard_files(paths: Vec<String>) -> Result<(), String> {
+    if !cfg!(debug_assertions) {
+        return Err("unavailable".into());
+    }
+    use std::sync::{Mutex, OnceLock};
+    static CLIP: OnceLock<Mutex<arboard::Clipboard>> = OnceLock::new();
+    let clip = CLIP.get_or_init(|| Mutex::new(arboard::Clipboard::new().expect("clipboard")));
+    clip.lock().unwrap().set().file_list(&paths).map_err(|e| e.to_string())
+}
+
 /// The clipboard text as GTK holds it in this process, to check what the
 /// app's Copy put there. The compositor's clipboard can't be read back here:
 /// Wayland only accepts a new clipboard from real input, which `dev_click`

@@ -453,11 +453,14 @@ async function writeDoc(doc: Doc, path: string): Promise<boolean> {
   return true;
 }
 
+/** The Save As dialog; the automated checks replace it to answer it. */
+export const saveAsDialog = { show: saveDialog };
+
 export async function saveDocAs(doc: Doc | null = active): Promise<boolean> {
   if (!doc) return false;
   const dir = doc.path ? dirname(doc.path) : lastDir();
   const name = doc.path ? basename(doc.path) : suggestFileName(doc);
-  let path = await saveDialog({ defaultPath: dir ? joinPath(dir, name) : name, filters: MD_FILTERS });
+  let path = await saveAsDialog.show({ defaultPath: dir ? joinPath(dir, name) : name, filters: MD_FILTERS });
   if (!path) return false;
   if (!/\.[^/.]+$/.test(basename(path))) {
     path += ".md";

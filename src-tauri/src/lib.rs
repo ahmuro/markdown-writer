@@ -140,6 +140,7 @@ pub fn run() {
             images::save_image_bytes,
             images::import_image_file,
             images::clipboard_image,
+            images::clipboard_files,
             pdf::export_pdf,
             session::session_read,
             session::session_write,
@@ -170,6 +171,7 @@ pub fn run() {
             devtools::dev_remove_file,
             devtools::dev_set_clipboard_image,
             devtools::dev_set_clipboard_text,
+            devtools::dev_set_clipboard_files,
             devtools::dev_get_clipboard_text,
         ])
         .build(tauri::generate_context!())

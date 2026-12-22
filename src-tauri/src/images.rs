@@ -169,6 +169,22 @@ pub async fn clipboard_image(doc_path: String) -> Result<Option<String>, String>
     store_bytes(&doc_path, png.get_ref(), "png", None).map(Some)
 }
 
+/// Files and folders copied in a file manager. WebKit keeps their paths from
+/// the page, so paste asks for them here.
+#[tauri::command]
+pub async fn clipboard_files() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        match cb.get().file_list() {
+            Ok(paths) => Ok(paths.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()),
+            Err(arboard::Error::ContentNotAvailable) => Ok(Vec::new()),
+            Err(e) => Err(e.to_string()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

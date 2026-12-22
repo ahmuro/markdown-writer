@@ -50,7 +50,8 @@ copy from this repository. See [Installing](#installing).
 - **Images.** Paste them (screenshots, copied images, copied image files),
   drag them in, or use *Insert → Image from file…*. Every image is copied into
   an `assets/` folder next to the document and linked with a relative path.
-  `![alt|300](…)` sets the width.
+  `![alt|300](…)` sets the width. Other files and folders copied in a file
+  manager paste as their paths.
 - **PDF export** (`Ctrl+P`). Choose paper size, orientation, margins and
   page numbers; the PDF is written directly to a file through WebKitGTK's
   print engine (on macOS, through the print panel). Pages are light, with
@@ -242,8 +243,8 @@ command exits non-zero if anything failed. Logs, screenshots and PDFs go to
 `/tmp/mdw-check` (set `OUT=` to change it; `NO_BUILD=1` reuses the last
 debug build). The runs use their own settings, recent files and drafts, and
 they work while the app is open. Links they open go to a stand-in
-`xdg-open` that only logs them, so your browser stays shut. The selection
-suite replaces your clipboard's contents.
+`xdg-open` that only logs them, so your browser stays shut. The interaction
+and selection suites replace your clipboard's contents.
 
 | Suite | Covers |
 | ----- | ------ |

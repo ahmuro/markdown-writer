@@ -53,7 +53,7 @@ run() {
 
 for suite in $suites; do
   dir=$OUT/$suite
-  rm -rf "$dir" && mkdir -p "$dir/doc-test"
+  rm -rf "$dir" && mkdir -p "$dir/doc-test/My Notes"
   base="window.__MDW_OUT__='$dir';"
   case $suite in
     interaction | ui) run "$suite" "$dir" "$base window.__MDW_SAMPLE__='$SAMPLE';" "tests/$suite-check.js" ;;

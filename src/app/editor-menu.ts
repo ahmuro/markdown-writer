@@ -26,7 +26,7 @@ import { acceptWord, ignoreMatch, ignoreWord, proofingAt, type ProofingHit } fro
 import { inTable, tableOps } from "../editor/tables";
 import { CALLOUT_TYPES } from "../render/callouts";
 import { tableCellAt } from "../editor/widgets";
-import { pickAndInsertImage, requestPlainPaste } from "./images";
+import { clipboardFiles, pickAndInsertImage, requestPlainPaste } from "./images";
 import { showMenu, type MenuEntry } from "./menu";
 import { showError } from "./modal";
 import { isMac, shortcutLabel } from "./platform";
@@ -49,9 +49,11 @@ function linkAt(view: EditorView, pos: number): string | null {
 }
 
 /** The clipboard's text. macOS's WebKit asks before each page read (a
- * "Paste" bubble), so there the app reads it instead. */
-function clipboardText(): Promise<string> {
-  return isMac ? invoke<string>("clipboard_text") : navigator.clipboard.readText();
+ * "Paste" bubble), so there the app reads it instead. Copied files have no
+ * text the page can see, so they paste as their paths. */
+async function clipboardText(): Promise<string> {
+  const text = await (isMac ? invoke<string>("clipboard_text") : navigator.clipboard.readText());
+  return text || (await clipboardFiles()).join("\n");
 }
 
 async function paste(view: EditorView, plain: boolean) {
