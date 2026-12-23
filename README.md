@@ -5,8 +5,8 @@ live preview. No vault, no file manager: open, create and save `.md` files.
 
 Built with **Tauri 2** (Rust) and **CodeMirror 6**, the same editor engine Obsidian uses.
 
-There are no ready-made packages; one command builds and packages your own
-copy from this repository. See [Installing](#installing).
+There are no prebuilt downloads: one command builds the app from source and
+packages it for your system. See [Installing](#installing).
 
 ## Features
 
@@ -89,6 +89,44 @@ copy from this repository. See [Installing](#installing).
   (`Ctrl+F`), word count, recent files, and one window that opens files
   passed on the command line.
 
+## Installing
+
+This downloads the latest version from GitHub, builds it and packages it for
+your system ([the script](scripts/build-from-github.sh), if you'd like to
+read it first). It takes a few minutes. If a tool is missing, it stops and
+says how to install it.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ahmuro/markdown-writer/master/scripts/build-from-github.sh | sh
+```
+
+| System | What you get |
+| ------ | ------------ |
+| Arch, CachyOS | a pacman package, installed for you (it asks for your password) |
+| Fedora and other rpm distributions | an `.rpm` in the current folder, and the command to install it |
+| Other Linux distributions | an `.AppImage` in the current folder |
+| macOS | a `.dmg` in the current folder (see [macOS](#macos)) |
+
+To choose the package yourself, add `-s` and its name (`arch`, `rpm`,
+`appimage` or `dmg`), and a folder for it if you like:
+`… | sh -s appimage ~/Downloads`.
+
+**To update,** run the same command again. Each build is numbered by commit,
+so pacman and dnf treat a newer one as an update.
+
+**On Arch and CachyOS** you can use the [PKGBUILD](packaging/arch/PKGBUILD)
+directly instead. It builds the latest version from GitHub as well:
+
+```sh
+git clone https://github.com/ahmuro/markdown-writer.git
+cd markdown-writer/packaging/arch
+makepkg -si                          # again to update
+sudo pacman -R markdown-writer-git   # to remove it
+```
+
+A package built with makepkg records the folder it was built in, so to pass
+a build on to others, the rpm or AppImage is the better choice.
+
 ## Keyboard shortcuts
 
 | Action                      | Shortcut              |
@@ -148,9 +186,9 @@ Grammar checking is off until you turn it on in the same place. It can use:
 
 ## Desktop integration
 
-The rpm and the Arch package install a desktop entry, so the app shows in the app grid and dock
-with its icon and is offered for `.md` files. For the AppImage, use
-*Preferences → System → Add to applications*. That writes
+The rpm and the Arch package install a desktop entry, so the app shows in
+the app grid and dock with its icon and is offered for `.md` files. For the
+AppImage, use *Preferences → System → Add to applications*. That writes
 `~/.local/share/applications/markdown-writer.desktop` (pointing at the
 AppImage) and installs the icons. *Make default* then makes it the app that
 opens Markdown files. If you move the AppImage, use *Update*. If an AppImage
@@ -159,45 +197,6 @@ instead of adding a second one.
 
 File dialogs go through the desktop portal, so on GNOME they're the
 standard GNOME file chooser.
-
-## Installing
-
-This downloads the latest version from GitHub, builds it and packages it for
-your system ([the script](scripts/build-from-github.sh), if you'd like to
-read it first). It takes a few minutes. If a tool is missing, it stops and
-says how to install it.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/ahmuro/markdown-writer/master/scripts/build-from-github.sh | sh
-```
-
-| System | What you get |
-| ------ | ------------ |
-| Arch, CachyOS | a pacman package, installed for you (it asks for your password) |
-| Fedora and other rpm distributions | an `.rpm` in the current folder, and the command to install it |
-| Other Linux distributions | an `.AppImage` in the current folder |
-| macOS | a `.dmg` in the current folder (see [macOS](#macos)) |
-
-To choose the package yourself, add `-s` and its name (`arch`, `rpm`,
-`appimage` or `dmg`), and a folder for it if you like:
-`… | sh -s appimage ~/Downloads`.
-
-**To update,** run the same command again. Each build is numbered by commit,
-so pacman and dnf treat a newer one as an update.
-
-**On Arch and CachyOS** you can also use the
-[PKGBUILD](packaging/arch/PKGBUILD) directly. It too builds what's on GitHub,
-not your local copy:
-
-```sh
-git clone https://github.com/ahmuro/markdown-writer.git
-cd markdown-writer/packaging/arch
-makepkg -si                          # again to update
-sudo pacman -R markdown-writer-git   # to remove it
-```
-
-To give the app to someone else, send them here, or the rpm or AppImage,
-rather than your pacman package: makepkg records your folder names in it.
 
 ## Building
 
@@ -214,8 +213,8 @@ git clone https://github.com/ahmuro/markdown-writer.git
 cd markdown-writer
 npm install
 npm run tauri dev        # run with hot reload
-npm run tauri build      # release bundles of your local copy: .rpm and .AppImage
-npm run build:github     # the same as Installing: a package of what's on GitHub
+npm run tauri build      # release bundles of this checkout: .rpm and .AppImage
+npm run build:github     # a package of the latest version on GitHub (see Installing)
 npm run check            # automated checks (see below)
 npm run icons            # regenerate the icons from assets-src/ (see App icon)
 ```
@@ -223,9 +222,9 @@ npm run icons            # regenerate the icons from assets-src/ (see App icon)
 The bundles are written to `src-tauri/target/release/bundle/`. The release
 binary alone is `src-tauri/target/release/markdown-writer`.
 
-`npm run tauri` goes through `scripts/tauri.sh`, which keeps your folder
-names (and so your user name) out of release builds. Use it, rather than
-`cargo build` or `npx tauri`, for anything you share.
+`npm run tauri` goes through `scripts/tauri.sh`, which keeps the build
+machine's folder names, and with them its user name, out of release builds.
+Use it rather than `cargo build` or `npx tauri` for builds meant for others.
 
 ### Automated checks
 
@@ -268,8 +267,8 @@ debug-only commands in `src-tauri/src/devtools.rs`.
 
 The icon's sources are `assets-src/icon.svg` (Linux) and
 `assets-src/icon-macos.svg` (macOS, drawn to Apple's rounded-square grid).
-Replace either with your own square SVG (a 1024×1024 viewBox works best),
-then run:
+To change the icon, edit either file or replace it with another square SVG
+(a 1024×1024 viewBox works best), then run:
 
 ```sh
 npm run icons        # regenerates src-tauri/icons/ and src-tauri/icons/macos/
