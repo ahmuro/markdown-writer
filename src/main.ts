@@ -311,7 +311,7 @@ function onKeyDown(e: KeyboardEvent) {
   else if (key === "pageup") cycleTab(-1);
   else if (key === "=" || key === "+") setFontSize(settings.fontSize + 1);
   else if (key === "-" && !shift) setFontSize(settings.fontSize - 1);
-  else if (key === "v" && shift && active?.mode === "edit") void pastePlain(active.view);
+  else if (key === "v" && shift && active?.mode === "edit") void pastePlain(active);
   else if (key === "a" && !shift && active?.mode === "read") selectReading(active);
   else if (key === "," && !shift) openPreferences();
   else handled = false;

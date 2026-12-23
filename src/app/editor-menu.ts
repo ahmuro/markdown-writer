@@ -26,7 +26,7 @@ import { acceptWord, ignoreMatch, ignoreWord, proofingAt, type ProofingHit } fro
 import { inTable, tableOps } from "../editor/tables";
 import { CALLOUT_TYPES } from "../render/callouts";
 import { tableCellAt } from "../editor/widgets";
-import { clipboardFiles, pickAndInsertImage, requestPlainPaste } from "./images";
+import { clipboardFiles, pasteFromSystem, pickAndInsertImage, requestPlainPaste } from "./images";
 import { showMenu, type MenuEntry } from "./menu";
 import { showError } from "./modal";
 import { isMac, shortcutLabel } from "./platform";
@@ -48,16 +48,19 @@ function linkAt(view: EditorView, pos: number): string | null {
   return null;
 }
 
-/** The clipboard's text. macOS's WebKit asks before each page read (a
- * "Paste" bubble), so there the app reads it instead. Copied files have no
- * text the page can see, so they paste as their paths. */
+/** The clipboard's text. Copied files have no text the page can see, so
+ * they paste as their paths. */
 async function clipboardText(): Promise<string> {
-  const text = await (isMac ? invoke<string>("clipboard_text") : navigator.clipboard.readText());
-  return text || (await clipboardFiles()).join("\n");
+  return (await navigator.clipboard.readText()) || (await clipboardFiles()).join("\n");
 }
 
-async function paste(view: EditorView, plain: boolean) {
+/** The menu's Paste and Paste as plain text. macOS's WebKit shows its own
+ * "Paste" button before the page may read the clipboard, and doesn't pass
+ * images on, so on a Mac the app reads the clipboard itself. */
+async function paste(doc: Doc, plain: boolean) {
+  const view = doc.view;
   view.focus();
+  if (isMac) return pasteFromSystem(doc, plain, true);
   if (plain) {
     try {
       const text = await clipboardText();
@@ -78,8 +81,8 @@ async function paste(view: EditorView, plain: boolean) {
   }
 }
 
-export function pastePlain(view: EditorView) {
-  return paste(view, true);
+export function pastePlain(doc: Doc) {
+  return paste(doc, true);
 }
 
 export function formatSubmenu(view: EditorView): MenuEntry[] {
@@ -251,8 +254,8 @@ export function showEditorMenu(doc: Doc, e: MouseEvent, view: EditorView): boole
     "separator",
     { label: "Cut", icon: "scissors", shortcut: "Ctrl+X", disabled: !hasSelection, action: () => void document.execCommand("cut") },
     { label: "Copy", icon: "copy", shortcut: "Ctrl+C", disabled: !hasSelection, action: () => void document.execCommand("copy") },
-    { label: "Paste", icon: "paste", shortcut: "Ctrl+V", action: () => void paste(view, false) },
-    { label: "Paste as plain text", icon: "paste-plain", shortcut: "Ctrl+Shift+V", action: () => void paste(view, true) },
+    { label: "Paste", icon: "paste", shortcut: "Ctrl+V", action: () => void paste(doc, false) },
+    { label: "Paste as plain text", icon: "paste-plain", shortcut: "Ctrl+Shift+V", action: () => void paste(doc, true) },
     "separator",
     {
       label: "Select all",

@@ -166,15 +166,19 @@ export function clipboardFiles(): Promise<string[]> {
   return invoke<string[]>("clipboard_files").catch((): string[] => []);
 }
 
-/** Paste what only the app can read from the clipboard: copied image files
- * are imported, other files and folders paste as their paths, and a bitmap
- * is saved as a PNG. As plain text, files always paste as paths. */
-async function pasteFromSystem(doc: Doc, plain: boolean) {
+/** Paste what the app reads from the clipboard itself: copied image files
+ * are imported, other files and folders paste as their paths, then (with
+ * `withText`) comes the clipboard's text, and a bitmap is saved as a PNG.
+ * As plain text, files always paste as paths and bitmaps are left out. */
+export async function pasteFromSystem(doc: Doc, plain: boolean, withText = false) {
+  const insert = (text: string) =>
+    doc.view.dispatch(doc.view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
   const paths = await clipboardFiles();
   if (!plain && paths.length && paths.every((p) => IMAGE_EXT.test(p))) return insertImageFiles(doc, paths);
-  if (paths.length) {
-    doc.view.dispatch(doc.view.state.replaceSelection(paths.join("\n")), { userEvent: "input.paste", scrollIntoView: true });
-    return;
+  if (paths.length) return insert(paths.join("\n"));
+  if (withText) {
+    const text = await invoke<string>("clipboard_text").catch(() => "");
+    if (text) return insert(text);
   }
   if (!plain) await pasteClipboardImage(doc);
 }
