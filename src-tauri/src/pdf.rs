@@ -7,7 +7,8 @@
 //! margins and orientation; other platforms get the system print dialog.
 //!
 //! WebKit ignores CSS `@page` margin boxes, so page numbers are stamped
-//! onto the finished PDF afterwards.
+//! onto the finished PDF afterwards. The print goes to a private temporary
+//! file, and only a finished PDF is saved where it was asked for.
 
 use serde::Deserialize;
 
@@ -33,24 +34,41 @@ pub struct PdfOptions {
     pub title: String,
 }
 
+/// The file WebKit prints to, deleted once nothing uses it any more.
+#[cfg(target_os = "linux")]
+struct PrintFile(std::path::PathBuf);
+
+#[cfg(target_os = "linux")]
+impl PrintFile {
+    fn new() -> Result<Self, String> {
+        crate::files::create_temp(&std::env::temp_dir(), "markdown-writer.pdf", true)
+            .map(|(path, _)| Self(path))
+            .map_err(|e| format!("Could not create a temporary file: {e}"))
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for PrintFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[tauri::command]
 pub async fn export_pdf(window: tauri::WebviewWindow, options: PdfOptions) -> Result<(), String> {
+    use crate::files::blocking;
     use std::cell::RefCell;
     use std::rc::Rc;
+    use std::sync::{mpsc, Arc};
+    use std::time::Duration;
     use webkit2gtk::PrintOperationExt;
 
-    let (tx, mut rx) = tauri::async_runtime::channel::<Result<(), String>>(3);
-    // WebKit always reports back, but if it ever doesn't, the export ends
-    // with an error instead of waiting forever.
-    let tx_timeout = tx.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(120));
-        let _ = tx_timeout.try_send(Err("PDF export took too long and was stopped.".into()));
-    });
+    let (tx, rx) = mpsc::channel::<Result<(), String>>();
+    let printed = Arc::new(blocking(PrintFile::new).await??);
     let uri = format!(
         "file://{}",
-        percent_encoding::utf8_percent_encode(&options.path, percent_encoding::NON_ALPHANUMERIC)
+        percent_encoding::utf8_percent_encode(&printed.0.to_string_lossy(), percent_encoding::NON_ALPHANUMERIC)
             .to_string()
             .replace("%2F", "/")
     );
@@ -58,6 +76,7 @@ pub async fn export_pdf(window: tauri::WebviewWindow, options: PdfOptions) -> Re
     let path = options.path.clone();
     let bottom_margin = options.margins[2];
     let page_numbers = options.page_numbers;
+    let in_use = printed.clone();
 
     window
         .with_webview(move |wv| {
@@ -93,11 +112,14 @@ pub async fn export_pdf(window: tauri::WebviewWindow, options: PdfOptions) -> Re
 
             let tx_fail = tx.clone();
             op.connect_failed(move |_, err| {
-                let _ = tx_fail.try_send(Err(err.to_string()));
+                let _ = tx_fail.send(Err(err.to_string()));
             });
             let keep_done = keep.clone();
             op.connect_finished(move |_| {
-                let _ = tx.try_send(Ok(()));
+                // A job that ends after the export gave up on it still
+                // needed its file until now.
+                let _ = &in_use;
+                let _ = tx.send(Ok(()));
                 keep_done.borrow_mut().take();
             });
 
@@ -105,13 +127,21 @@ pub async fn export_pdf(window: tauri::WebviewWindow, options: PdfOptions) -> Re
         })
         .map_err(|e| e.to_string())?;
 
-    rx.recv().await.unwrap_or_else(|| Err("PDF export was interrupted".into()))?;
-    if page_numbers {
-        tauri::async_runtime::spawn_blocking(move || stamp_page_numbers(&path, bottom_margin))
-            .await
-            .map_err(|e| e.to_string())??;
-    }
-    Ok(())
+    blocking(move || {
+        // WebKit always reports back, but if it ever doesn't, the export ends
+        // with an error instead of waiting forever. A print job can't be
+        // cancelled; one that finishes later only writes its own file.
+        rx.recv_timeout(Duration::from_secs(120)).map_err(|e| match e {
+            mpsc::RecvTimeoutError::Timeout => "PDF export took too long and was stopped.",
+            mpsc::RecvTimeoutError::Disconnected => "PDF export was interrupted",
+        })??;
+        let mut pdf = std::fs::read(&printed.0).map_err(|e| format!("Could not read the exported PDF: {e}"))?;
+        if page_numbers {
+            pdf = stamp_page_numbers(pdf, bottom_margin).map_err(|e| format!("Adding page numbers failed: {e}"))?;
+        }
+        crate::files::write_bytes(&path, &pdf)
+    })
+    .await?
 }
 
 /// Advance widths (1/1000 em) of the Helvetica glyphs a page label uses.
@@ -138,15 +168,14 @@ fn page_attr<'a>(doc: &'a lopdf::Document, page_id: lopdf::ObjectId, key: &[u8])
 /// Helvetica (a standard PDF font, so nothing is embedded). Single-page
 /// documents are left alone.
 #[cfg(target_os = "linux")]
-pub fn stamp_page_numbers(path: &str, bottom_margin_mm: f64) -> Result<(), String> {
+fn stamp_page_numbers(pdf: Vec<u8>, bottom_margin_mm: f64) -> lopdf::Result<Vec<u8>> {
     use lopdf::{dictionary, Document, Object, Stream};
 
-    let err = |e: lopdf::Error| format!("Adding page numbers failed: {e}");
-    let mut doc = Document::load(path).map_err(err)?;
+    let mut doc = Document::load_mem(&pdf)?;
     let pages = doc.get_pages();
     let total = pages.len();
     if total < 2 {
-        return Ok(());
+        return Ok(pdf);
     }
     let font_id = doc.add_object(dictionary! {
         "Type" => "Font",
@@ -169,7 +198,7 @@ pub fn stamp_page_numbers(path: &str, bottom_margin_mm: f64) -> Result<(), Strin
         let y = y0 + (bottom / 2.0 - SIZE * 0.35).max(SIZE);
 
         // Register the font in the page's resources (possibly shared).
-        let resources = doc.get_or_create_resources(page_id).and_then(Object::as_dict_mut).map_err(err)?;
+        let resources = doc.get_or_create_resources(page_id).and_then(Object::as_dict_mut)?;
         let fonts_ref = match resources.get(b"Font") {
             Ok(Object::Reference(id)) => Some(*id),
             Ok(Object::Dictionary(_)) => None,
@@ -179,13 +208,12 @@ pub fn stamp_page_numbers(path: &str, bottom_margin_mm: f64) -> Result<(), Strin
             }
         };
         let fonts = match fonts_ref {
-            Some(id) => doc.get_dictionary_mut(id).map_err(err)?,
+            Some(id) => doc.get_dictionary_mut(id)?,
             None => doc
                 .get_or_create_resources(page_id)
                 .and_then(Object::as_dict_mut)
                 .and_then(|r| r.get_mut(b"Font"))
-                .and_then(Object::as_dict_mut)
-                .map_err(err)?,
+                .and_then(Object::as_dict_mut)?,
         };
         fonts.set(FONT, Object::Reference(font_id));
 
@@ -196,16 +224,12 @@ pub fn stamp_page_numbers(path: &str, bottom_margin_mm: f64) -> Result<(), Strin
         let close = doc.add_object(Stream::new(lopdf::Dictionary::new(), stamp.into_bytes()));
         contents.insert(0, Object::Reference(open));
         contents.push(Object::Reference(close));
-        doc.get_dictionary_mut(page_id).map_err(err)?.set("Contents", contents);
+        doc.get_dictionary_mut(page_id)?.set("Contents", contents);
     }
 
-    // Write beside the original, then swap it in.
-    let tmp = format!("{path}.part");
-    doc.save(&tmp).map_err(|e| format!("Adding page numbers failed: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("Adding page numbers failed: {e}")
-    })
+    let mut stamped = Vec::with_capacity(pdf.len());
+    doc.save_to(&mut stamped)?;
+    Ok(stamped)
 }
 
 /// macOS: the print panel, whose PDF button saves the file. Tauri's own
@@ -309,6 +333,12 @@ mod tests {
         doc
     }
 
+    fn bytes(mut doc: Document) -> Vec<u8> {
+        let mut out = Vec::new();
+        doc.save_to(&mut out).unwrap();
+        out
+    }
+
     fn page_ops(doc: &Document, n: u32) -> Vec<String> {
         let page = doc.get_pages()[&n];
         let content = Content::decode(&doc.get_page_content(page)).unwrap();
@@ -317,14 +347,7 @@ mod tests {
 
     #[test]
     fn stamps_every_page_and_isolates_graphics_state() {
-        let dir = std::env::temp_dir().join(format!("mdw-stamp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("doc.pdf");
-        sample(3).save(&path).unwrap();
-
-        super::stamp_page_numbers(path.to_str().unwrap(), 20.0).unwrap();
-
-        let doc = Document::load(&path).unwrap();
+        let doc = Document::load_mem(&super::stamp_page_numbers(bytes(sample(3)), 20.0).unwrap()).unwrap();
         for n in 1..=3u32 {
             let ops = page_ops(&doc, n);
             assert_eq!(ops.first().map(String::as_str), Some("q []"), "page {n}: {ops:?}");
@@ -338,19 +361,22 @@ mod tests {
         let page = doc.get_dictionary(doc.get_pages()[&1]).unwrap();
         let res = doc.dereference(page.get(b"Resources").unwrap()).unwrap().1.as_dict().unwrap();
         assert!(res.get(b"Font").unwrap().as_dict().unwrap().has(b"MdwPageNumber"));
-        assert!(!dir.join("doc.pdf.part").exists());
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn leaves_single_page_documents_alone() {
-        let dir = std::env::temp_dir().join(format!("mdw-stamp1-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("one.pdf");
-        sample(1).save(&path).unwrap();
-        let before = std::fs::read(&path).unwrap();
-        super::stamp_page_numbers(path.to_str().unwrap(), 20.0).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), before);
-        std::fs::remove_dir_all(&dir).unwrap();
+        let one = bytes(sample(1));
+        assert_eq!(super::stamp_page_numbers(one.clone(), 20.0).unwrap(), one);
+    }
+
+    #[test]
+    fn the_print_file_is_private_and_deleted_after_use() {
+        use std::os::unix::fs::PermissionsExt;
+        let (a, b) = (super::PrintFile::new().unwrap(), super::PrintFile::new().unwrap());
+        assert_ne!(a.0, b.0);
+        assert_eq!(std::fs::metadata(&a.0).unwrap().permissions().mode() & 0o777, 0o600);
+        let path = a.0.clone();
+        drop(a);
+        assert!(!path.exists() && b.0.exists());
     }
 }

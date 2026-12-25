@@ -46,7 +46,8 @@ packages it for your system. See [Installing](#installing).
   inline elements such as `<kbd>`, `<mark>`, `<sub>`, `<sup>`, `<u>` and
   `<small>` are formatted, with their tags hidden until the cursor reaches
   them. Block elements render as in the reading view, including a
-  `<details>` section with markdown inside it.
+  `<details>` section with markdown inside it. HTML in a document can style
+  the document, but not cover the rest of the window.
 - **Images.** Paste them (screenshots, copied images, copied image files),
   drag them in, or use *Insert → Image from file…*. Every image is copied into
   an `assets/` folder next to the document and linked with a relative path.
@@ -66,8 +67,11 @@ packages it for your system. See [Installing](#installing).
   file, a bar above the document offers to reload it (or to keep your
   version if you have unsaved changes).
 - **Safe saving.** Files are written to a temporary file and then moved
-  into place, so a crash never leaves half a document. (A file with several
-  hard links is rewritten in place instead, to keep the links.) Saving
+  into place, so a crash never leaves half a document. The file keeps its
+  permissions, group, access control list and extended attributes (such as
+  Finder tags). A file with several hard links, or one another user shares
+  with you, is rewritten in place instead, to keep the links and the owner;
+  until that's done, a complete copy sits next to it. Saving
   through a symbolic link updates the file it points to. Windows line
   endings are kept. Files that aren't UTF-8 (older Windows files, UTF-16)
   open without losing characters, with a note that saving stores them as
@@ -182,7 +186,9 @@ Grammar checking is off until you turn it on in the same place. It can use:
 - **LanguageTool public API**: nothing to install, but your text is sent to
   languagetool.org, with limits of 20 checks a minute.
 - **LanguageTool Premium**: your account e-mail and an API key.
-- **Other server**: any LanguageTool server URL.
+- **Other server**: any LanguageTool server URL, starting with `http://` or
+  `https://`. Your text is sent to it, so Preferences says when the
+  connection to it isn't encrypted.
 
 ## Desktop integration
 
@@ -251,9 +257,9 @@ and selection suites replace your clipboard's contents.
 | `ui` | screenshots of every view and a sample PDF (no pass/fail) |
 | `features` | the three views, front matter, tags, spelling, grammar (against `tests/mock-languagetool.py`), outside changes, preferences, menus |
 | `selection` | clicking and right-clicking selections in all three views, and what Copy puts on the clipboard |
-| `render` | wide and nested tables, nested quotes, HTML, `<details>`, chemistry, and a PDF where every table must fit the page |
+| `render` | wide and nested tables, nested quotes, HTML, `<details>`, typing among unclosed HTML, chemistry, and a PDF where every table must fit the page |
 | `session` | two launches: the first leaves unsaved documents and quits, the second checks they came back |
-| `safety` | Ctrl+click on web, mail, document and heading links (in the text, rendered blocks and the reading view), the window refusing to load other pages, which files links may open, document ids, Windows-1252, binary and CRLF files, stored settings, word count, reloading in the reading view |
+| `safety` | Ctrl+click on web, mail, document and heading links (in the text, rendered blocks and the reading view), the window refusing to load other pages, HTML that tries to cover the window, which files links may open, document ids, Windows-1252, binary and CRLF files, stored settings, word count, reloading in the reading view |
 | `locale` | PDF export under a Spanish locale (skipped if `locale -a` has no `es_*` UTF-8 locale) |
 
 The spelling checks need English and Spanish Hunspell dictionaries. The

@@ -210,6 +210,21 @@
     expect("read: a table in a list stays in the list", rect(rNested).left > text.left + 20, true);
     expect("read: quotes nest three deep", !!page.querySelector("blockquote blockquote blockquote"), true);
     expect("read: chemistry renders without errors", page.querySelectorAll(".katex-error").length, 0);
+    // Hundreds of HTML elements never closed (each looks for its end).
+    const unclosed = mdw.createDoc("Start\n\n" + '<div class="note">\n\nSome **text** between them.\n\n'.repeat(300));
+    await sleep(500);
+    const strokes = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      unclosed.view.dispatch({ changes: { from: 5, insert: "x" } });
+      strokes.push(performance.now() - t0);
+      await sleep(20);
+    }
+    expect("edit: typing stays quick with 300 unclosed HTML elements", Math.round(strokes.sort((a, b) => a - b)[2]), (ms) => ms < 250);
+    unclosed.dirty = false;
+    await mdw.closeDoc(unclosed);
+    mdw.activate(doc);
+
     expect("read: details, kbd, mark, sub, sup", ["details summary", "kbd", "mark", "sub", "sup"].every((s) => page.querySelector(s)), true);
     expect("read: kbd looks like a key", getComputedStyle(page.querySelector("kbd")).borderBottomWidth, "2px");
 

@@ -32,8 +32,11 @@ export function splitFrontmatter(text: string): Frontmatter | null {
 const TAG_KEYS = /^(tags?|keywords)$/i;
 
 function tagList(value: unknown): string[] {
-  const items = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,\s]+/) : [];
-  return items.map((t) => String(t ?? "").trim().replace(/^#/, "")).filter(Boolean);
+  const items: unknown[] = Array.isArray(value) ? value.flat() : typeof value === "string" ? value.split(/[,\s]+/) : [];
+  return items
+    .filter((t) => typeof t !== "object" || isDateLike(t)) // a list or map isn't a tag
+    .map((t) => plain(t).trim().replace(/^#/, ""))
+    .filter(Boolean);
 }
 
 /** Tags from the front matter's tags/tag/keywords field. */
@@ -58,6 +61,60 @@ export function documentTags(text: string): string[] {
   return [...new Set([...(fm ? frontmatterTags(fm.data) : []), ...inlineTags(body)])];
 }
 
+// ── Values as text ──────────────────────────────────────────────────────
+
+function isDateLike(v: unknown): v is Date {
+  return v instanceof Date && !Number.isNaN(v.getTime());
+}
+
+function formatDate(d: Date): string {
+  const iso = d.toISOString();
+  return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso.slice(0, 16).replace("T", " ");
+}
+
+/** A nested value is cut off after about this many characters. */
+const MAX_NESTED = 2000;
+
+/**
+ * A nested list or map as JSON. YAML aliases can put a value inside itself,
+ * or repeat one so often that a few lines stand for gigabytes, so a value
+ * inside itself shows as "…" and a long one is cut off.
+ */
+function nested(value: object): string {
+  let out = "";
+  const inside = new Set<object>();
+  const write = (v: unknown) => {
+    if (typeof v !== "object" || v === null || v instanceof Date) {
+      out += JSON.stringify(v) ?? "null";
+      return;
+    }
+    if (inside.has(v)) {
+      out += "…";
+      return;
+    }
+    inside.add(v);
+    const list = Array.isArray(v);
+    out += list ? "[" : "{";
+    let first = true;
+    for (const key of Object.keys(v)) {
+      if (!first) out += ",";
+      first = false;
+      if (out.length > MAX_NESTED) break;
+      if (!list) out += JSON.stringify(key) + ":";
+      write((v as Record<string, unknown>)[key]);
+    }
+    out += list ? "]" : "}";
+    inside.delete(v);
+  };
+  write(value);
+  return out.length > MAX_NESTED ? out.slice(0, MAX_NESTED) + "…" : out;
+}
+
+function plain(v: unknown): string {
+  if (isDateLike(v)) return formatDate(v);
+  return typeof v === "object" && v !== null ? nested(v) : String(v ?? "");
+}
+
 // ── Rendering ───────────────────────────────────────────────────────────
 
 type IconNode = Parameters<typeof createElement>[0];
@@ -73,20 +130,10 @@ function svg(node: IconNode): string {
   return html;
 }
 
-function isDateLike(v: unknown): v is Date {
-  return v instanceof Date && !Number.isNaN(v.getTime());
-}
-
-function formatDate(d: Date): string {
-  const iso = d.toISOString();
-  return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso.slice(0, 16).replace("T", " ");
-}
-
 function scalar(v: unknown): string {
   if (v === null || v === undefined || v === "") return `<span class="property-empty">Empty</span>`;
-  if (isDateLike(v)) return escapeHtml(formatDate(v));
   if (typeof v === "boolean") return `<span class="property-check${v ? " checked" : ""}" aria-label="${v}"></span>`;
-  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const s = plain(v);
   if (/^https?:\/\/\S+$/.test(s)) return `<a href="${escapeHtml(s)}">${escapeHtml(s)}</a>`;
   return escapeHtml(s);
 }

@@ -11,6 +11,7 @@ import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { isMac } from "../app/platform";
 import type { MermaidTheme } from "../render/mermaid";
 import { defaultCalloutTitle, parseCalloutHeader } from "../render/callouts";
+import { htmlGroups } from "./htmlgroups";
 import {
   BulletWidget,
   CalloutMarkerWidget,
@@ -590,36 +591,6 @@ function nestedIndent(state: EditorState, node: SyntaxNode): string {
 }
 
 /**
- * An HTML element opened in one HTML block can close in a later one, with
- * markdown in between (a blank line ends an HTML block):
- *
- *     <details>
- *     <summary>More</summary>
- *
- *     Some **markdown**.
- *
- *     </details>
- *
- * Returns where the element closes, so it renders as one block as in the
- * reading view, or `to` if it closes in the same block.
- */
-function htmlGroupEnd(state: EditorState, node: SyntaxNode): number {
-  const src = state.sliceDoc(node.from, node.to);
-  const tag = /^\s*<([a-zA-Z][\w-]*)/.exec(src)?.[1]?.toLowerCase();
-  if (!tag || VOID_TAGS.has(tag)) return node.to;
-  const open = new RegExp(`<${tag}(?=[\\s/>])`, "gi");
-  const close = new RegExp(`</${tag}\\s*>`, "gi");
-  const balance = (text: string) => (text.match(open)?.length ?? 0) - (text.match(close)?.length ?? 0);
-  if (balance(src) <= 0) return node.to;
-  for (let sib = node.nextSibling; sib; sib = sib.nextSibling) {
-    if (sib.name === "HTMLBlock" && balance(state.sliceDoc(node.from, sib.to)) <= 0) return sib.to;
-  }
-  return node.to;
-}
-
-const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-
-/**
  * Block widgets, and which blocks the selection reveals as source. `key`
  * has a 1 or 0 for each block in `regions` (line ranges), in the order they
  * were checked; the decorations depend on the selection only through them.
@@ -669,6 +640,7 @@ function buildBlocks(state: EditorState): Blocks {
     for (let n = first; n <= last; n++) out.push(Decoration.line({ class: cls }).range(doc.line(n).from));
   };
 
+  const htmlGroupEnd = htmlGroups(state);
   // End of an HTML element spanning several blocks, already rendered.
   let groupedTo = -1;
   // Later HTML blocks of such an element, shown as source with it.
@@ -725,7 +697,7 @@ function buildBlocks(state: EditorState): Blocks {
         } else if (/^\s*<!--/.test(state.sliceDoc(from, to))) {
           lines(from, to, "cm-comment-block");
         } else if (!shownAsSource.has(from)) {
-          const end = htmlGroupEnd(state, node);
+          const end = htmlGroupEnd(node);
           groupedTo = end;
           if (end === to) {
             if (revealed()) lines(from, to, "cm-html-source");

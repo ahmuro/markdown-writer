@@ -504,6 +504,9 @@ button {
   padding: 0 var(--page-pad);
   /* wide tables measure themselves against this (see rendered.css) */
   container-type: inline-size;
+  /* HTML in a document (position: fixed, the app's own classes) can't cover
+     the rest of the window */
+  contain: paint;
 }
 .doc-host.reading > .reading-view {
   display: block;

@@ -144,13 +144,17 @@ function excluded(state: EditorState, from: number, to: number): Span[] {
       if (MARKS.has(n.name)) out.push({ from: n.from, to: n.to, name: n.name });
     },
   });
-  // <kbd>Ctrl</kbd>: skip the text between the tags as well.
+  // <kbd>Ctrl</kbd>: skip the text between the tags as well. Read backwards,
+  // so each opening tag meets the closing tag nearest after it.
   const tags = out.filter((s) => s.name === "HTMLTag");
-  for (let i = 0; i < tags.length; i++) {
-    const name = /^<([a-zA-Z]+)[\s>]/.exec(state.sliceDoc(tags[i].from, tags[i].to))?.[1].toLowerCase();
-    if (!name || !CODE_TAGS.has(name)) continue;
-    const close = tags.slice(i + 1).find((t) => state.sliceDoc(t.from, t.to).toLowerCase().startsWith(`</${name}`));
-    if (close) out.push({ from: tags[i].from, to: close.to, name: "HTMLCode" });
+  const closes = new Map<string, number>(); // tag name → end of its next closing tag
+  for (let i = tags.length - 1; i >= 0; i--) {
+    const m = /^<(?:\/([a-zA-Z]+)|([a-zA-Z]+)[\s>])/.exec(state.sliceDoc(tags[i].from, tags[i].to));
+    const name = (m?.[1] ?? m?.[2])?.toLowerCase();
+    if (!m || !name || !CODE_TAGS.has(name)) continue;
+    const close = closes.get(name);
+    if (m[1]) closes.set(name, tags[i].to);
+    else if (close !== undefined) out.push({ from: tags[i].from, to: close, name: "HTMLCode" });
   }
   // Longest first where two start together, so the outer span wins.
   return out.sort((a, b) => a.from - b.from || b.to - a.to);

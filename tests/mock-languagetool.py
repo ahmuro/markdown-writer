@@ -4,8 +4,10 @@
     mock-languagetool.py PORT LOGFILE
 
 Answers POST /v2/check like LanguageTool: it flags "This are" (English) and
-"un prueba" (Spanish), with offsets into the concatenated annotation, and
-appends each request to LOGFILE as a JSON line ({"language", "text"}).
+"un prueba" (Spanish), and appends each request to LOGFILE as a JSON line
+({"language", "text"}). As in the real server, the text checked is the prose
+with each piece of markup replaced by its interpretAs, but a match's offset
+and length are for the original, markup included.
 scripts/check.sh starts it for the features suite.
 """
 import json
@@ -39,16 +41,28 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
         form = {k: v[0] for k, v in parse_qs(body).items()}
         pieces = json.loads(form.get("data", '{"annotation": []}'))["annotation"]
-        text = "".join(p["text"] if "text" in p else p.get("markup", "") for p in pieces)
+        # Each character of the text checked, with where it came from.
+        text, spans, pos = "", [], 0
+        for p in pieces:
+            if "text" in p:
+                spans += [(pos + i, pos + i + 1) for i in range(len(p["text"]))]
+                text += p["text"]
+                pos += len(p["text"])
+            else:
+                end = pos + len(p["markup"])
+                spans += [(pos, end)] * len(p.get("interpretAs", ""))
+                text += p.get("interpretAs", "")
+                pos = end
         with open(LOG, "a") as f:
             f.write(json.dumps({"language": form.get("language"), "text": text}) + "\n")
         matches = []
         for phrase, message, fixes in ISSUES:
             at = text.find(phrase)
             while at >= 0:
+                start, end = spans[at][0], spans[at + len(phrase) - 1][1]
                 matches.append({
-                    "offset": at,
-                    "length": len(phrase),
+                    "offset": start,
+                    "length": end - start,
                     "message": message,
                     "shortMessage": "",
                     "replacements": [{"value": v} for v in fixes],

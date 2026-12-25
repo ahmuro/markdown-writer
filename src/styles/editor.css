@@ -585,9 +585,11 @@
 .cm-rendered-block.cm-rendered-html {
   overflow: visible;
 }
-/* Measures wide tables against the editor's width. */
+/* Measures wide tables against the editor's width, and keeps HTML in a
+   document from covering the rest of the window (as in .reading-view). */
 .cm-editor .cm-scroller {
   container-type: inline-size;
+  contain: paint;
 }
 .cm-rendered-block > :first-child {
   margin-top: 0;

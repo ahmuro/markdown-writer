@@ -88,34 +88,53 @@ pub async fn write_text_file(path: String, contents: String) -> Result<(), Strin
 
 /// Write atomically: a crash mid-save never leaves a truncated document.
 /// A symlink is written through (the file it points to gets the text and the
-/// link stays); a file with other hard links is rewritten in place, which
-/// keeps the links but isn't atomic.
+/// link stays). A file that a new one can't stand in for (it has other hard
+/// links, or an owner or permissions this user can't give a new file) is
+/// rewritten in place, which isn't atomic, but a complete copy sits next to
+/// it until that's done.
 pub fn write_text(path: &str, contents: &str) -> Result<(), String> {
+    write_bytes(path, contents.as_bytes())
+}
+
+pub(crate) fn write_bytes(path: &str, contents: &[u8]) -> Result<(), String> {
     let target = fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
-    write_file(&target, contents.as_bytes()).map_err(|e| format!("Could not save {path}: {e}"))
+    write_file(&target, contents).map_err(|e| format!("Could not save {path}: {e}"))
 }
 
 fn write_file(target: &Path, contents: &[u8]) -> std::io::Result<()> {
-    let meta = fs::metadata(target).ok();
-    if meta.as_ref().is_some_and(|m| hard_links(m) > 1) {
-        let mut f = fs::OpenOptions::new().write(true).truncate(true).open(target)?;
-        f.write_all(contents)?;
-        return f.sync_all();
-    }
-
+    let old = fs::metadata(target).ok();
+    let linked = old.as_ref().is_some_and(|m| hard_links(m) > 1);
     let dir = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = target
         .file_name()
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid file name"))?
         .to_string_lossy();
-    let (tmp, mut f) = create_temp(dir, &name, meta.is_some())?;
+    let (tmp, mut f) = match create_temp(dir, &name, old.is_some()) {
+        Ok(created) => created,
+        // A folder that takes no new files: the file itself may still be
+        // writable.
+        Err(_) if linked => return overwrite(&mut fs::OpenOptions::new().write(true).open(target)?, contents),
+        Err(e) => return Err(e),
+    };
     let result = (|| {
         f.write_all(contents)?;
         f.sync_all()?;
-        // Keep the permissions of the file being replaced. Some network
-        // shares don't allow changing them; the save goes ahead regardless.
-        if let Some(meta) = &meta {
-            let _ = fs::set_permissions(&tmp, meta.permissions());
+        if let Some(old) = &old {
+            if linked || !copy_metadata(target, old, &f) {
+                match fs::OpenOptions::new().write(true).open(target) {
+                    // If this fails halfway, the complete copy takes the
+                    // file's place after all.
+                    Ok(mut file) => {
+                        if overwrite(&mut file, contents).is_ok() {
+                            let _ = fs::remove_file(&tmp);
+                            return Ok(());
+                        }
+                    }
+                    Err(e) if linked => return Err(e),
+                    // Not writable, but the folder is, so it can be replaced.
+                    Err(_) => {}
+                }
+            }
         }
         fs::rename(&tmp, target)?;
         // Make the rename itself durable.
@@ -131,12 +150,62 @@ fn write_file(target: &Path, contents: &[u8]) -> std::io::Result<()> {
     result
 }
 
+/// Replaces the contents of an open file.
+fn overwrite(file: &mut fs::File, contents: &[u8]) -> std::io::Result<()> {
+    file.write_all(contents)?;
+    file.set_len(contents.len() as u64)?;
+    file.sync_all()
+}
+
+/// Gives `new`, which is about to replace `target`, the same owner, group,
+/// permissions, access control list and extended attributes (Finder tags, for
+/// example). False if who may read or write the file would change. Shares
+/// where every file has the same owner and permissions pass, since the new
+/// file has them too.
+#[cfg(unix)]
+fn copy_metadata(target: &Path, old: &fs::Metadata, new: &fs::File) -> bool {
+    use std::os::unix::fs::{fchown, MetadataExt};
+    use xattr::FileExt;
+    const ACL: &str = "system.posix_acl_access";
+
+    let Ok(created) = new.metadata() else { return false };
+    // Any member of a group can give a file to it; changing the owner takes
+    // root. The permissions come last, since a new owner resets some of them.
+    if created.gid() != old.gid() {
+        let _ = fchown(new, None, Some(old.gid()));
+    }
+    if created.uid() != old.uid() {
+        let _ = fchown(new, Some(old.uid()), None);
+    }
+    // One inherited from the folder isn't the file's own.
+    let _ = new.remove_xattr(ACL);
+    let mut same_acl = true;
+    for name in xattr::list(target).into_iter().flatten() {
+        let label = name.to_string_lossy();
+        // Security labels are the system's to set.
+        if label.starts_with("security.") || label.starts_with("trusted.") {
+            continue;
+        }
+        let copied = matches!(xattr::get(target, &name), Ok(Some(value)) if new.set_xattr(&name, &value).is_ok());
+        same_acl &= copied || label != ACL;
+    }
+    let _ = new.set_permissions(old.permissions());
+    let same = |m: fs::Metadata| (m.uid(), m.gid(), m.mode()) == (old.uid(), old.gid(), old.mode());
+    same_acl && new.metadata().is_ok_and(same)
+}
+
+#[cfg(not(unix))]
+fn copy_metadata(_: &Path, old: &fs::Metadata, new: &fs::File) -> bool {
+    let _ = new.set_permissions(old.permissions());
+    true
+}
+
 /// A new temporary file next to the target, with a name nobody can guess and
 /// created exclusively, so a file or symlink planted in a shared folder
-/// (such as /tmp) is never written through. When it replaces an existing
-/// file it starts private, until it gets that file's permissions; a new
-/// document gets the usual ones (0666 less the umask).
-fn create_temp(dir: &Path, name: &str, replacing: bool) -> std::io::Result<(PathBuf, fs::File)> {
+/// (such as /tmp) is never written through. A `private` one is for this user
+/// only (when it replaces an existing file, until it gets that file's
+/// permissions); others get the usual permissions (0666 less the umask).
+pub(crate) fn create_temp(dir: &Path, name: &str, private: bool) -> std::io::Result<(PathBuf, fs::File)> {
     use std::time::{SystemTime, UNIX_EPOCH};
     let mut last = None;
     for attempt in 0..16u32 {
@@ -145,7 +214,7 @@ fn create_temp(dir: &Path, name: &str, replacing: bool) -> std::io::Result<(Path
         let mut opts = fs::OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
-        if replacing {
+        if private {
             std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
         }
         match opts.open(&tmp) {
@@ -260,6 +329,60 @@ mod tests {
         assert_eq!(fs::read_to_string(&c).unwrap(), "new");
         let leftovers: Vec<_> = fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().ends_with(".mdw-tmp")).collect();
         assert!(leftovers.is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_over_a_longer_hard_linked_file_leaves_no_tail() {
+        let dir = scratch("tail");
+        let (a, b) = (dir.join("a.md"), dir.join("b.md"));
+        fs::write(&a, "a much longer text than the new one").unwrap();
+        fs::hard_link(&a, &b).unwrap();
+        save(&a, "short");
+        assert_eq!(fs::read_to_string(&b).unwrap(), "short");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "the safety copy is gone");
+        // In a folder that takes no new files, too.
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        let saved = write_text(&a.to_string_lossy(), "again");
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        saved.unwrap();
+        assert_eq!(fs::read_to_string(&b).unwrap(), "again");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Needs a file system with user attributes; skipped on one without.
+    #[cfg(unix)]
+    #[test]
+    fn saving_keeps_extended_attributes() {
+        let dir = scratch("xattr");
+        let doc = dir.join("doc.md");
+        fs::write(&doc, "old").unwrap();
+        if xattr::set(&doc, "user.mdw.test", b"kept").is_ok() {
+            save(&doc, "new");
+            assert_eq!(fs::read_to_string(&doc).unwrap(), "new");
+            assert_eq!(xattr::get(&doc, "user.mdw.test").unwrap().as_deref(), Some(&b"kept"[..]));
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Needs a second group to give the file to; skipped without one.
+    #[cfg(unix)]
+    #[test]
+    fn saving_keeps_the_group() {
+        use std::os::unix::fs::{chown, MetadataExt};
+        let dir = scratch("group");
+        let doc = dir.join("doc.md");
+        fs::write(&doc, "old").unwrap();
+        let own = fs::metadata(&doc).unwrap().gid();
+        let ids = std::process::Command::new("id").arg("-G").output().unwrap().stdout;
+        let other = String::from_utf8(ids).unwrap().split_whitespace().filter_map(|g| g.parse().ok()).find(|&g: &u32| g != own);
+        if other.is_some_and(|g| chown(&doc, None, Some(g)).is_ok()) {
+            save(&doc, "new");
+            assert_eq!(fs::read_to_string(&doc).unwrap(), "new");
+            assert_eq!(fs::metadata(&doc).unwrap().gid(), other.unwrap());
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -5,7 +5,7 @@ import { accentIn, ACCENTS, BUNDLED_FONTS, getSystemAccent, listSystemFonts, typ
 import { icon } from "./icons";
 import { showError, toast } from "./modal";
 import { isMac, shortcutLabel } from "./platform";
-import { dictionaryName, grammarState, GRAMMAR_SERVERS, installedDictionaries, onGrammarState } from "./proofing";
+import { addressKind, dictionaryName, grammarState, GRAMMAR_SERVERS, installedDictionaries, onGrammarState } from "./proofing";
 import {
   DEFAULT_SETTINGS,
   settings,
@@ -279,7 +279,10 @@ function spellingGroup(cleanup: (() => void)[]): HTMLElement {
   const serverRow = row("Server", "", server);
   const user = row("Username", "Your LanguageTool account e-mail", textInput(settings.grammar.username, { label: "Username" }, (v) => setGrammar({ username: v })));
   const key = row("API key", "From languagetool.org → Account → API access", textInput(settings.grammar.apiKey, { secret: true, label: "API key" }, (v) => setGrammar({ apiKey: v })));
-  const url = row("Server address", "e.g. http://localhost:8081", textInput(settings.grammar.customUrl, { placeholder: "http://localhost:8081", label: "Server address" }, (v) => setGrammar({ customUrl: v })));
+  const url = row("Server address", "e.g. http://localhost:8081", textInput(settings.grammar.customUrl, { placeholder: "http://localhost:8081", label: "Server address" }, (v) => {
+    setGrammar({ customUrl: v });
+    sync();
+  }));
   const picky = toggle(settings.grammar.picky, (v) => setGrammar({ picky: v }));
   const pickyRow = row("Style suggestions", "Also flag wordiness, repetition and other style issues", picky, { activates: picky });
 
@@ -287,13 +290,22 @@ function spellingGroup(cleanup: (() => void)[]): HTMLElement {
     local: "Runs LanguageTool on this computer, started when needed. Private and unlimited; needs the languagetool package.",
     public: "Free, with limits (20 checks a minute). Your text is sent to languagetool.org.",
     premium: "Your text is sent to LanguageTool with your account.",
-    custom: "Any LanguageTool server, such as one you host yourself.",
+    custom: "Any LanguageTool server, such as one you host yourself. Your text is sent to it.",
+  };
+  const ADDRESS_NOTES: Record<ReturnType<typeof addressKind>, string> = {
+    invalid: "Enter an address that starts with http:// or https://",
+    local: "On this computer, so your text stays here",
+    encrypted: "Your text is sent to this server over an encrypted connection",
+    unencrypted: "Your text is sent to this server without encryption. Use https:// if the server offers it.",
   };
   const sync = () => {
     const g = settings.grammar;
     for (const r of [serverRow, pickyRow]) r.hidden = !g.enabled;
     user.hidden = key.hidden = !g.enabled || g.server !== "premium";
     url.hidden = !g.enabled || g.server !== "custom";
+    const address = addressKind(g.customUrl);
+    url.querySelector(".pref-subtitle")!.textContent = ADDRESS_NOTES[address];
+    url.classList.toggle("pref-row-warning", address === "invalid" || address === "unencrypted");
     const { state, message } = grammarState();
     const sub = serverRow.querySelector(".pref-subtitle")!;
     sub.textContent =

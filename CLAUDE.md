@@ -62,7 +62,9 @@ Before reporting a change as done, run `npx tsc --noEmit -p .`, plus
 `cargo check` if Rust changed, and `npm run check`. Give the actual pass/fail
 counts. The `interaction` suite's two "context menu Paste" checks
 occasionally fail on clipboard timing; rerun that suite before treating it
-as real. Rebuild the release bundles when the user will want to try the
+as real. `interaction` and `selection` use the clipboard and need the window
+focus, so nothing else may run beside them; the other suites can run side by
+side (each with its own `OUT`), but not during a build. Rebuild the release bundles when the user will want to try the
 change in the installed app.
 
 ## Seeing the app
@@ -116,6 +118,11 @@ so the user's settings and drafts stay untouched. Then open the PNGs.
   anything but the app's own page, so a link that slips through does
   nothing rather than reloading the window. Links never run programs;
   `opensWithDefaultApp` lists the file types they may open.
+- **Styles in rendered documents.** `style` attributes stay allowed: KaTeX
+  and table alignment need them. Instead, `contain: paint` on `.reading-view`
+  and `.cm-scroller` keeps a document's HTML (and its use of the app's own
+  classes) inside its pane, and the sanitiser drops the popover and command
+  attributes, which would open above it. The `safety` suite checks both.
 - **Ids in rendered documents.** The sanitiser prefixes every id from a
   document with `user-content-` (`src/render/slug.ts`), so a document can't
   take over the app's own ids (`#outline`, `#print-root`). Headings get
@@ -131,15 +138,18 @@ so the user's settings and drafts stay untouched. Then open the PNGs.
     `menu-quit`.
 - **PDF on Linux.** `pdf.rs` prints the page through WebKitGTK's print
   operation straight to a file, on GTK's file printer, whose name is
-  translated, so it's looked up with `dgettext` (the `locale` suite). WebKit
-  ignores `@page` margin boxes, so page numbers are stamped afterwards with
-  lopdf. The frontend fills `#print-root` first (`src/app/pdf.ts`), with
-  tables shrunk to fit.
+  translated, so it's looked up with `dgettext` (the `locale` suite). The
+  print goes to a private temporary file, and the finished PDF is saved with
+  `files::write_bytes`, like a document. WebKit ignores `@page` margin boxes,
+  so page numbers are stamped in between with lopdf. The frontend fills
+  `#print-root` first (`src/app/pdf.ts`), with tables shrunk to fit.
 - **Spelling and grammar.**
   - Spelling: Hunspell dictionaries through spellbook (`spell.rs`).
   - Grammar: LanguageTool (`languagetool.rs`, local server on port 8081).
-    Requests use annotated text, and match offsets index the concatenated
-    pieces (`src/editor/proofing.ts`).
+    Requests use annotated text. LanguageTool checks the text with each
+    `interpretAs` in place of its markup, but reports match offsets for the
+    original, so they index the concatenated pieces, markup included
+    (`src/editor/proofing.ts`).
 - **Icons.** `npm run icons` regenerates `src-tauri/icons/` (Linux) and
   `src-tauri/icons/macos/` from `assets-src/`. `desktop.rs` embeds the Linux
   PNGs to install them for the AppImage entry.

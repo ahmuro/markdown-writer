@@ -18,7 +18,20 @@ function serverUrl(): string {
   if (g.server === "local") return "http://127.0.0.1:8081";
   if (g.server === "public") return "https://api.languagetool.org";
   if (g.server === "premium") return "https://api.languagetoolplus.com";
+  if (addressKind(g.customUrl) === "invalid") throw new Error("The LanguageTool server address must start with http:// or https://.");
   return g.customUrl.trim().replace(/\/+$/, "").replace(/\/v2(\/check)?$/, "");
+}
+
+/** Whether a server address can be used, and how text would travel to it. */
+export function addressKind(address: string): "invalid" | "local" | "encrypted" | "unencrypted" {
+  try {
+    const { protocol, hostname } = new URL(address.trim());
+    if (protocol !== "http:" && protocol !== "https:") return "invalid";
+    if (/^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname)) return "local";
+    return protocol === "https:" ? "encrypted" : "unencrypted";
+  } catch {
+    return "invalid";
+  }
 }
 
 // ── Dictionaries ────────────────────────────────────────────────────────

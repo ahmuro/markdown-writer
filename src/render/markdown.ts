@@ -140,6 +140,11 @@ export function sanitize(html: string): string {
     USE_PROFILES: { html: true, svg: true, mathMl: true },
     FORBID_TAGS: ["style", "script", "iframe", "object", "embed", "form"],
     ADD_ATTR: ["target"],
+    // A popover or modal dialog, which a button can open without scripts,
+    // covers the whole window. Other styling can't leave the document's own
+    // pane (`contain: paint` on .reading-view and .cm-scroller), so `style`
+    // is allowed; formulas and table alignment need it.
+    FORBID_ATTR: ["popover", "popovertarget", "popovertargetaction", "command", "commandfor"],
     // id="outline" in a document must not stand in for the app's #outline.
     SANITIZE_NAMED_PROPS: true,
   });

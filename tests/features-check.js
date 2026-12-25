@@ -87,6 +87,27 @@
     view.dispatch({ selection: { anchor: view.state.doc.length } });
     await sleep(150);
     expect("invalid YAML is reported", !!view.dom.querySelector(".properties-error"), true);
+    // Values that contain themselves, or stand for far more text than they
+    // are, and tags that aren't text.
+    const nine = (s) => Array(9).fill(s).join(", ");
+    const bomb = "bcdefghi".split("").map((c, i) => `${c}: &${c} [${nine("*" + "abcdefgh"[i])}]`).join("\n");
+    for (const [name, yaml, shown] of [
+      ["a value inside itself", "a: &a\n  n: 1\n  self: *a", (t) => t.includes('{"n":1,"self":…}')],
+      ["aliases that multiply", `a: &a [${nine("x")}]\n${bomb}`, (t) => t.length > 1000 && t.length < 200_000],
+      ["tags that aren't text", "tags: &t\n  - *t\n  - {toString: 1}\n  - 2026\n  - ok", (t) => t.includes("2026ok")],
+    ]) {
+      const odd = `---\n${yaml}\n---\n\nBody`;
+      const start = performance.now();
+      const d = mdw.createDoc(odd);
+      d.view.dispatch({ selection: { anchor: odd.length } });
+      await sleep(150);
+      expect(`front matter, ${name}: panel shown`, d.view.dom.querySelector(".cm-properties")?.textContent, (t) => !!t && shown(t));
+      await mdw.setMode(d, "read");
+      expect(`front matter, ${name}: document rendered`, d.rendered.querySelector("p")?.textContent, "Body");
+      expect(`front matter, ${name}: without delay`, performance.now() - start < 2000, true);
+      await mdw.closeDoc(d);
+    }
+    mdw.activate(doc);
     set("Hello", 5);
     mdw.commands.insertFrontmatter(view);
     expect("insert properties", text(), "---\ntags: \n---\n\nHello");
@@ -176,6 +197,24 @@
         const after = (await invoke("read_text_file", { path: out + "/lt.log" })).trim().split("\n").length;
         expect("only the changed paragraph is re-sent", after - before, 1);
       }
+      {
+        // Offsets count the markup, whatever stands in for it.
+        const marked = [
+          "Run `npm install --save` or see **the [long manual](https://example.com/a/long/address)** first. This are a test.",
+          "Press <kbd>Ctrl</kbd> and *then* `x` again. This are a test.",
+          "Well, This **are** a test with markup inside.",
+        ].join("\n\n");
+        set(marked, 0);
+        view.contentDOM.blur();
+        const marks = await until(() => {
+          const found = Array.from(view.dom.querySelectorAll(".cm-grammar-issue"));
+          return found.length >= 3 && found;
+        }, 8000);
+        const ranges = (marks || []).map((e) => [view.posAtDOM(e), view.posAtDOM(e, e.childNodes.length)]);
+        const starts = Array.from(marked.matchAll(/This/g)).map((m) => m.index);
+        expect("issues after markup are underlined in the right place", ranges.map(([from]) => from).join(","), starts.join(","));
+        expect("…over the whole phrase, markup in it included", ranges.map(([from, to]) => marked.slice(from, to)).join("|"), "This are|This are|This **are");
+      }
       mdw.updateSettings({ grammar: { enabled: false, server: "local", customUrl: "", username: "", apiKey: "", picky: false } });
     } else {
       log("SKIP grammar: no LanguageTool server given");
@@ -214,6 +253,13 @@
     expect("save again recreates the file", await invoke("read_text_file", { path }), w.text);
 
     // ── Preferences ──
+    // An address without a scheme isn't used (so nothing is sent), and says so.
+    mdw.updateSettings({ grammar: { enabled: true, server: "custom", customUrl: "example.com:8081", username: "", apiKey: "", picky: false } });
+    mdw.openPreferences();
+    const addressRow = document.querySelector('input[aria-label="Server address"]')?.closest(".pref-row");
+    expect("a server address without http:// is pointed out", addressRow?.classList.contains("pref-row-warning") && addressRow.querySelector(".pref-subtitle").textContent, "Enter an address that starts with http:// or https://");
+    mdw.updateSettings({ grammar: { enabled: false, server: "local", customUrl: "", username: "", apiKey: "", picky: false } });
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     mdw.openPreferences();
     await sleep(500);
     const groups = Array.from(document.querySelectorAll(".pref-group-title")).map((h) => h.textContent);

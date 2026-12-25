@@ -246,6 +246,46 @@
     window.removeEventListener("error", onError);
     window.removeEventListener("unhandledrejection", onError);
 
+    // ── A document can't cover the app ──
+    const COVER = {
+      "position: fixed": '<div style="position:fixed;inset:0;z-index:99999;background:red">X</div>',
+      "position: absolute": '<div style="position:absolute;top:-300px;left:-300px;width:3000px;height:3000px;z-index:99999;background:red">X</div>',
+      "the app's own classes": '<div class="modal-backdrop">X</div>',
+      "a dialog": '<dialog open style="position:fixed;inset:0;width:100vw;height:100vh;z-index:99999">X</dialog>',
+    };
+    for (const [what, html] of Object.entries(COVER)) {
+      const src = `Top\n\n${html}\n\nLast`;
+      const cover = mdw.createDoc(src);
+      cover.view.dispatch({ selection: { anchor: src.length } });
+      const covered = [];
+      for (const mode of ["edit", "read"]) {
+        await mdw.setMode(cover, mode);
+        await sleep(200);
+        for (const id of ["titlebar", "viewbar", "statusbar"]) {
+          const b = document.getElementById(id).getBoundingClientRect();
+          const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+          if (!top || cover.host.contains(top)) covered.push(`${id} (${mode})`);
+        }
+      }
+      expect(`${what} can't cover the window`, covered.join(", "), "");
+      cover.dirty = false;
+      await mdw.closeDoc(cover);
+    }
+    const POP = '<button popovertarget="user-content-p" commandfor="user-content-d" command="show-modal">Open</button>\n<div popover id="p">P</div>\n<dialog id="d">D</dialog>';
+    const pop = mdw.createDoc(POP);
+    await mdw.setMode(pop, "read");
+    pop.rendered.querySelector("button")?.click();
+    await sleep(150);
+    expect("a button can't open a popover or modal dialog", [!!pop.rendered.querySelector("button"), pop.rendered.querySelectorAll("[popover], [popovertarget], [commandfor], dialog[open]").length].join(), "true,0");
+    pop.dirty = false;
+    await mdw.closeDoc(pop);
+    const styled = mdw.createDoc("$x^2$\n\n| a |\n| -: |\n| 1 |\n\n<p style=\"color: red\">Red</p>");
+    await mdw.setMode(styled, "read");
+    const page = styled.rendered;
+    expect("formulas, table alignment and coloured text keep their styles", [!!page.querySelector(".katex [style*='height']"), page.querySelector("td")?.style.textAlign, page.querySelector("p[style]")?.style.color].join(), "true,right,red");
+    styled.dirty = false;
+    await mdw.closeDoc(styled);
+
     // ── Stored settings are checked as they load ──
     const v = mdw.validateSettings({ theme: "purple", recent: "oops", fontSize: 400, spellLanguages: ["es_MX", 3], pdf: { paper: "a0", landscape: true }, grammar: null, extra: 1 });
     expect("bad settings fall back to defaults", JSON.stringify([v.theme, v.recent, v.fontSize, v.spellLanguages, v.pdf.paper, v.pdf.landscape, v.grammar.server, "extra" in v]), JSON.stringify(["system", [], 28, ["es_MX"], "iso_a4", true, "local", false]));
